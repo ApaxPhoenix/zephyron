@@ -16,6 +16,25 @@ Zephyron is built by the people, for the people, regardless of who they are or w
 
 Please read our [Rules](/RULES.md) as an extension for moral high grounds before contributing.
 
+## Code
+
+Folders are the map of the app. A folder in `lib/app` that holds a `page.dart` is a screen, and its path is its address: `lib/app/dashboard/chats/peer/call/page.dart` opens with `/dashboard/chats/peer/call`. Screens listed under `sheets` in `lib/app/tree.dart` rise from the bottom, and every other screen slides in. Each cluster keeps its enums in its own `enums.dart`.
+
+Write code directly where it is used, and do the same with a value that is read only once. Keep a function only when it is a `Future`, runs in its own isolate, loops or returns early to find its value, is called from another file, or is long and used more than once. There are no comments. Every name is one real word, taken from this list where it fits:
+
+| Use | Words |
+| --- | --- |
+| Lifecycle | `start` `stop` `open` `close` `pause` `resume` `create` `compose` `dispose` |
+| Data | `load` `read` `write` `save` `fetch` `list` `find` `pick` `count` `sort` `copy` |
+| Removal | `drop` for one item, `erase` for everything, `prune` for old items, `trim` for text and padding |
+| Shape | `encode` `decode` `pack` `unpack` `slice` `shrink` `expand` `scale` `fit` `crop` |
+| Security | `lock` `unlock` `seal` `unseal` `derive` `verify` `rekey` `arm` `disarm` |
+| Network | `connect` `send` `receive` `publish` `announce` `deliver` `sync` `pulse` `ping` `watch` `renew` `queue` |
+| People | `join` `leave` `invite` `accept` `decline` `trust` `greet` `vote` `grant` |
+| State | `update` `check` `settle` `restore` `confirm` `cancel` `mark` `hold` `release` |
+| Screen | `show` `label` `heading` `style` `warn` `move` `handle` |
+| Values | `error` `peer` `message` `channel` `value` `bytes` `limit` `ratio` `level` `chosen` `previous` `pending` |
+
 ## Pull Requests
 
 Our branch naming convention is:

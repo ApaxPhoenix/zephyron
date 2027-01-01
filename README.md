@@ -128,8 +128,8 @@ where they are. Everyone deserves the right to privacy.
 - See who is connected to your node and the Tor circuits and relays carrying
   your traffic.
 - Use obfs4 bridges to reach Tor where it is blocked.
-- An offline map with location search, downloaded once and usable without a
-  connection.
+- Offline Chat: a map with location search, downloaded once and usable without
+  a connection. Messaging without internet is on the [roadmap](#roadmap).
 
 ## How it compares
 
@@ -223,7 +223,7 @@ fill in what you need and pass it to Flutter with `--dart-define-from-file=.env`
 | Key | What it's for |
 | --- | --- |
 | `GIPHY_API_KEY` | GIF search in chats |
-| `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Downloading offline map data |
+| `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Downloading offline map data, from a read-only R2 token for the `zephyron` bucket |
 | `APP_CERT_HASH` | Base64 SHA-256 of your signing certificate, used by freeRASP |
 
 Never commit `.env`. Anything passed with `--dart-define` is compiled into the
@@ -253,8 +253,10 @@ Then build:
 flutter build apk --release --dart-define-from-file=.env
 ```
 
-If `APP_CERT_HASH` is set, freeRASP closes the app when the signing certificate
-doesn't match it, so make sure it is the hash of the key in `key.properties`.
+If `APP_CERT_HASH` is set and doesn't match the signing certificate, freeRASP
+erases the account on the phone and closes the app a few seconds after it opens,
+so make sure it is the hash of the key in `key.properties`. A debugger, root or
+an emulator only locks and closes it. A notification says which one it was.
 Without `APP_CERT_HASH`, runtime threat detection is turned off for that build.
 
 `scripts/quantum.sh` rebuilds the bundled liboqs libraries from source if you want
