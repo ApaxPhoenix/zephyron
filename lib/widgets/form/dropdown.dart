@@ -177,11 +177,9 @@ class _Dropdown extends State<Dropdown> with SingleTickerProviderStateMixin {
                                               return Semantics(
                                                 button: true,
                                                 selected: isSelected,
-                                                child: InkWell(
-                                                  overlayColor:
-                                                      const WidgetStatePropertyAll(
-                                                        Colors.transparent,
-                                                      ),
+                                                child: GestureDetector(
+                                                  behavior:
+                                                      HitTestBehavior.opaque,
                                                   onTap: () {
                                                     widget.controller.text =
                                                         name;
@@ -243,28 +241,6 @@ class _Dropdown extends State<Dropdown> with SingleTickerProviderStateMixin {
                                                               ),
                                                             ],
                                                           ),
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 12,
-                                                        ),
-                                                        Icon(
-                                                          isSelected
-                                                              ? Icons
-                                                                    .radio_button_checked_rounded
-                                                              : Icons
-                                                                    .radio_button_unchecked_rounded,
-                                                          size: 22,
-                                                          color: isSelected
-                                                              ? Theme.of(
-                                                                      context,
-                                                                    )
-                                                                    .colorScheme
-                                                                    .primary
-                                                              : Theme.of(
-                                                                      context,
-                                                                    )
-                                                                    .colorScheme
-                                                                    .outline,
                                                         ),
                                                       ],
                                                     ),
