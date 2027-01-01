@@ -6,6 +6,8 @@
 	<string>Zephyron records voice messages and lets you talk on calls and in voice rooms. Audio is encrypted before it leaves your phone.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Zephyron uses the camera for photos and videos you choose to send, end-to-end encrypted.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Zephyron shows where you are on the offline map. Your location never leaves this phone.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Zephyron uses Face ID to unlock your identity with a passkey kept in this phone's Secure Enclave, instead of typing your passphrase.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

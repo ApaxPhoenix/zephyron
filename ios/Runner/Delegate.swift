@@ -16,7 +16,6 @@ import UserNotifications
   var links: FlutterMethodChannel?
   var thread: Thread?
   var transport: IPtProxyController?
-  // A zephyron:// link the app was opened with, until Dart asks for it.
   var pending: String?
 
   override func application(
@@ -42,14 +41,10 @@ import UserNotifications
       self?.pending = nil
     }
 
-    // Tor runs on a thread of its own inside the app, with the command line
-    // Dart builds. obfs4 for bridges runs inside the app too, since iOS
-    // starts no programs, and Tor reaches it at the port it reports.
     FlutterMethodChannel(name: "tor", binaryMessenger: messenger).setMethodCallHandler {
       [weak self] call, result in
       switch call.method {
       case "start":
-        // Tor runs once per process; a second thread would stop the app.
         if self?.thread == nil, let orders = call.arguments as? [String] {
           let thread = TorThread(arguments: orders)
           thread.start()
@@ -89,7 +84,6 @@ import UserNotifications
         return
       }
       switch call.method {
-      // A small JPEG of a video's first moments, made with the phone's own decoder.
       case "thumbnail":
         let width = arguments["width"] as? Int ?? 480
         DispatchQueue.global(qos: .userInitiated).async {
@@ -104,7 +98,6 @@ import UserNotifications
             result(bytes.map { FlutterStandardTypedData(bytes: $0) })
           }
         }
-      // A video's or a recording's length, and a video's upright size.
       case "probe":
         DispatchQueue.global(qos: .userInitiated).async {
           let asset = AVURLAsset(url: URL(fileURLWithPath: path))
@@ -145,16 +138,12 @@ import UserNotifications
       channel.setMethodCallHandler { call, result in playback.handle(call, result: result) }
     }
 
-    // Notifications only ever say who wrote and how many messages there
-    // are, never what they say.
     FlutterMethodChannel(name: "alerts", binaryMessenger: messenger)
       .setMethodCallHandler { call, result in
         let center = UNUserNotificationCenter.current()
         let arguments = call.arguments as? [String: Any] ?? [:]
         let id = "zephyron-\(arguments["id"] as? Int ?? 0)"
         switch call.method {
-        // Answers once the person has chosen, so onboarding can wait for
-        // the system alert to close.
         case "permit":
           center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
             DispatchQueue.main.async { result(granted) }
@@ -170,7 +159,6 @@ import UserNotifications
           center.removeDeliveredNotifications(withIdentifiers: [id])
           result(nil)
         case "stand":
-          // iOS gives no way to keep Tor running in the background.
           result(nil)
         default:
           result(FlutterMethodNotImplemented)
@@ -203,7 +191,6 @@ import UserNotifications
         if let subject = arguments["subject"] as? String {
           sheet.setValue(subject, forKey: "subject")
         }
-        // iPads show the sheet as a popover, which needs somewhere to point.
         sheet.popoverPresentationController?.sourceView = controller.view
         sheet.popoverPresentationController?.sourceRect = CGRect(
           x: controller.view.bounds.midX,
@@ -220,8 +207,6 @@ import UserNotifications
         guard let self = self else { return }
         let arguments = call.arguments as? [String: Any]
         switch call.method {
-        // Starts a player for 16-bit mono audio at the given rate, converted
-        // to the float format the engine mixes in.
         case "open":
           let rate = Double(arguments?["rate"] as? Int ?? 8000)
           try? AVAudioSession.sharedInstance().setCategory(

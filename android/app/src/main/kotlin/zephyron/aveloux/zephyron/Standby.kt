@@ -6,12 +6,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 
-/**
- * Keeps the app running in the background so Tor and the onion service stay
- * up and messages can arrive while Zephyron is locked or out of sight. It
- * holds nothing itself; its quiet ongoing notification is what keeps the
- * system from stopping the app.
- */
 class Standby : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -27,8 +21,6 @@ class Standby : Service() {
         } else {
             startForeground(Alerts.STANDBY, notification)
         }
-        // Without the app's process, Tor is gone too, so a restarted service
-        // would keep nothing reachable.
         return START_NOT_STICKY
     }
 }

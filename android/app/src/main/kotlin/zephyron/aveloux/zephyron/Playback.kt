@@ -8,10 +8,6 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
 
-/**
- * Plays voice messages, podcast episodes and videos with the phone's own
- * MediaPlayer. A video draws into a Flutter texture.
- */
 class Playback(private val textures: TextureRegistry, private val channel: MethodChannel) {
     private class Entry(val player: MediaPlayer, val producer: TextureRegistry.SurfaceProducer?)
 
@@ -64,9 +60,6 @@ class Playback(private val textures: TextureRegistry, private val channel: Metho
                         }
                         true
                     }
-                    // Phones record many videos sideways with a note to turn
-                    // them; a texture that does not turn them itself leaves
-                    // that to Flutter.
                     val turn = if (producer == null || producer.handlesCropAndRotation()) {
                         0
                     } else {

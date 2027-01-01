@@ -12,19 +12,11 @@ import android.webkit.MimeTypeMap
 import java.io.File
 import java.io.FileNotFoundException
 
-/**
- * Hands single files to other apps, so a share sheet can read an exported
- * attachment and the camera can write a photo, without a library.
- *
- * Only files in the cache's outbox are served, the same folder the app
- * wipes whenever the vault locks, and only to apps it grants a URI to.
- */
 class Vault : ContentProvider() {
     companion object {
         fun outbox(context: Context): File =
             File(context.cacheDir, "outbox").also { it.mkdirs() }
 
-        /** A URI other apps can be granted for [file], which must be in the outbox. */
         fun link(context: Context, file: File): Uri {
             val root = outbox(context).canonicalFile
             val target = file.canonicalFile

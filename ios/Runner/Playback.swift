@@ -2,7 +2,6 @@ import AVFoundation
 import Flutter
 import UIKit
 
-/// Hands Flutter the newest frame of a playing video.
 final class Screen: NSObject, FlutterTexture {
   let output: AVPlayerItemVideoOutput
 
@@ -19,7 +18,6 @@ final class Screen: NSObject, FlutterTexture {
   }
 }
 
-/// Tells Flutter on every screen refresh that a video may have a new frame.
 final class Ticker: NSObject {
   weak var textures: FlutterTextureRegistry?
   let texture: Int64
@@ -34,8 +32,6 @@ final class Ticker: NSObject {
   }
 }
 
-/// Plays voice messages, podcast episodes and videos with AVPlayer. A video
-/// draws into a Flutter texture.
 final class Playback: NSObject {
   struct Entry {
     let player: AVPlayer
@@ -67,7 +63,6 @@ final class Playback: NSObject {
       }
       close(id)
       let session = AVAudioSession.sharedInstance()
-      // A call keeps its own audio setup; anything else plays like media.
       if session.category != .playAndRecord {
         try? session.setCategory(.playback, mode: .default)
       }
@@ -110,7 +105,6 @@ final class Playback: NSObject {
           if let track = asset.tracks(withMediaType: .video).first {
             width = Int(abs(track.naturalSize.width))
             height = Int(abs(track.naturalSize.height))
-            // Frames come out as stored, so Flutter turns them upright.
             let turn = track.preferredTransform
             let degrees = Int((atan2(Double(turn.b), Double(turn.a)) * 180 / Double.pi).rounded())
             rotation = (degrees % 360 + 360) % 360

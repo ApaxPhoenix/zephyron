@@ -31,19 +31,15 @@ class Main : FlutterActivity() {
     private val explorer by lazy { Explorer(this) }
     private val passkey by lazy { Passkey(this) }
 
-    // Calls waiting on the notification permission dialog.
     private val permitting = mutableListOf<MethodChannel.Result>()
     private var playback: Playback? = null
     private var links: MethodChannel? = null
 
-    // A zephyron:// link the app was opened with, until Dart asks for it.
     private var pending: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pending = intent?.dataString?.takeIf { it.startsWith("zephyron:") }
-        // Secure from the first frame: no screenshots, no screen recording and
-        // a blank card in Recents until an identity chooses otherwise.
         window.setFlags(
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE,
@@ -101,8 +97,6 @@ class Main : FlutterActivity() {
 
         MethodChannel(messenger, "alerts").setMethodCallHandler { call, result ->
             when (call.method) {
-                // Answers once the person has chosen, so onboarding can wait
-                // for the system dialog to close.
                 "permit" -> {
                     if (Build.VERSION.SDK_INT >= 33 &&
                         checkSelfPermission(NOTIFY) != PackageManager.PERMISSION_GRANTED
@@ -188,8 +182,6 @@ class Main : FlutterActivity() {
 
         MethodChannel(messenger, "security").setMethodCallHandler { call, result ->
             when (call.method) {
-                // Whether this install carries a signing certificate the
-                // system can name, hashed as freeRASP compares it.
                 "authorized" -> {
                     val hash = try {
                         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -267,8 +259,6 @@ class Main : FlutterActivity() {
                     val samples = call.argument<ByteArray>("pcm")
                     val track = speaker
                     if (samples != null && track != null) {
-                        // Writing blocks while the buffer is full, so it never
-                        // runs on the UI thread.
                         writer.execute { track.write(samples, 0, samples.size) }
                     }
                     result.success(null)
@@ -289,7 +279,6 @@ class Main : FlutterActivity() {
         MethodChannel(messenger, "media").setMethodCallHandler { call, result ->
             val path = call.argument<String>("path")
             when (call.method) {
-                // A video's or a recording's length, and a video's upright size.
                 "probe" -> {
                     if (path == null) {
                         result.success(null)
@@ -322,8 +311,6 @@ class Main : FlutterActivity() {
                         runOnUiThread { result.success(facts) }
                     }.start()
                 }
-                // A small JPEG of a video's first moments, made with the
-                // phone's own decoder.
                 "thumbnail" -> {
                     val width = call.argument<Int>("width") ?: 480
                     if (path == null) {

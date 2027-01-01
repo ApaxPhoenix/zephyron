@@ -4,12 +4,6 @@ import Foundation
 import LocalAuthentication
 import Security
 
-/// Unlocks an identity with Face ID, Touch ID or the device passcode.
-///
-/// The passphrase is sealed to a P-256 key made inside the Secure Enclave.
-/// The key never leaves it, only opens anything once the person proves it
-/// is them, stays on this device only and is erased if the passcode is
-/// turned off, so the sealed passphrase is worthless anywhere else.
 final class Passkey {
   static let algorithm = SecKeyAlgorithm.eciesEncryptionCofactorVariableIVX963SHA256AESGCM
 
@@ -41,7 +35,6 @@ final class Passkey {
     }
   }
 
-  /// Whether a passkey can be made: "ready", "unset" with no passcode, or "unsupported".
   func support() -> String {
     guard SecureEnclave.isAvailable else { return "unsupported" }
     var error: NSError?
@@ -70,14 +63,12 @@ final class Passkey {
   }
 
   func seal(_ alias: String, secret: String, reason: String, result: @escaping FlutterResult) {
-    // Proves it is the person before a passkey is made, as unlocking will.
     LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) {
       allowed, error in
       guard allowed else {
         DispatchQueue.main.async { result(Passkey.cancelled(error) ? nil : Passkey.fail(error)) }
         return
       }
-      // A new passkey always gets a new key.
       SecItemDelete(self.query(alias) as CFDictionary)
       var failure: Unmanaged<CFError>?
       guard
@@ -115,7 +106,6 @@ final class Passkey {
   }
 
   func unseal(_ alias: String, sealed: Data, reason: String, result: @escaping FlutterResult) {
-    // Opening the key shows Face ID, Touch ID or the passcode, and waits.
     DispatchQueue.global(qos: .userInitiated).async {
       let context = LAContext()
       context.localizedReason = reason
@@ -134,7 +124,6 @@ final class Passkey {
         return
       }
       var failure: Unmanaged<CFError>?
-      // A key search that succeeds always returns a SecKey.
       let key = found as! SecKey
       guard
         let opened = SecKeyCreateDecryptedData(key, Passkey.algorithm, sealed as CFData, &failure)

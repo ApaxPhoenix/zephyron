@@ -1,19 +1,15 @@
+import AVFoundation
 import Flutter
 import MobileCoreServices
 import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Picks photos, videos and files with the system's own pickers, and takes
-/// photos with the camera, without a library. Whatever is picked is copied
-/// into the outbox, which the app wipes when the vault locks; photos are
-/// scaled down and turned upright on the way, except GIFs.
 final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate,
   UIDocumentPickerDelegate
 {
   weak var host: UIViewController?
   var pending: FlutterResult?
-  // The folder a file being saved sits in until the picker closes.
   var exporting: URL?
   var limit: CGFloat = 2560
   var quality: CGFloat = 0.88
@@ -28,6 +24,17 @@ final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationCon
       return
     }
     let arguments = call.arguments as? [String: Any] ?? [:]
+    if call.method == "allowed" {
+      let status = AVCaptureDevice.authorizationStatus(for: .video)
+      if status == .notDetermined, arguments["ask"] as? Bool == true {
+        AVCaptureDevice.requestAccess(for: .video) { granted in
+          DispatchQueue.main.async { result(granted) }
+        }
+      } else {
+        result(status == .authorized)
+      }
+      return
+    }
     limit = CGFloat(arguments["limit"] as? Int ?? 2560)
     quality = CGFloat(arguments["quality"] as? Int ?? 88) / 100
     let shown: UIViewController
@@ -76,8 +83,6 @@ final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationCon
       }
       picker.delegate = self
       shown = picker
-    // Saves bytes as a file wherever the person picks in Files, from a
-    // folder of its own that is removed once the picker closes.
     case "save":
       guard let bytes = (arguments["bytes"] as? FlutterStandardTypedData)?.data else {
         result(false)
@@ -125,7 +130,6 @@ final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationCon
     name.replacingOccurrences(of: "[^A-Za-z0-9_.\\- ]", with: "_", options: .regularExpression)
   }
 
-  /// Copies [source] into the outbox. Must run before a picker deletes it.
   func keep(_ source: URL, name: String) -> [String: Any]? {
     let safe = Explorer.clean(name)
     let target = Explorer.outbox().appendingPathComponent("picked-\(UUID().uuidString)-\(safe)")
@@ -142,7 +146,6 @@ final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationCon
     return picked
   }
 
-  /// Scales [image] to the limit, drawing it upright, and keeps it as a JPEG.
   func save(_ image: UIImage, name: String) -> [String: Any]? {
     let width = image.size.width * image.scale
     let height = image.size.height * image.scale
@@ -187,7 +190,6 @@ final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationCon
     finish(nil)
   }
 
-  /// Removes the folder a file was saved from, answering whether it was saved.
   func exported(_ saved: Bool) -> Bool {
     guard let folder = exporting else { return false }
     exporting = nil

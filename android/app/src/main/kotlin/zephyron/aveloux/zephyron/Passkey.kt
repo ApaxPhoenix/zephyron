@@ -19,16 +19,6 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/**
- * Unlocks an identity with the phone's own fingerprint, face or screen lock.
- *
- * The passphrase is sealed with an AES-256 key made inside the Keystore's
- * secure hardware, in StrongBox where the phone has one. The key never
- * leaves that hardware, and it seals or opens anything only right after the
- * person proves it is them, so the sealed passphrase is worthless anywhere
- * else. Needs Android 11, the first to allow both biometrics and the screen
- * lock for a key like this.
- */
 class Passkey(private val activity: Activity) {
     private companion object {
         const val STORE = "AndroidKeyStore"
@@ -79,7 +69,6 @@ class Passkey(private val activity: Activity) {
         }
     }
 
-    /** Whether a passkey can be made: "ready", "unset" with no screen lock, or "unsupported". */
     private fun support(): String {
         if (Build.VERSION.SDK_INT < 30) return "unsupported"
         val manager = activity.getSystemService(BiometricManager::class.java) ?: return "unsupported"
@@ -105,7 +94,6 @@ class Passkey(private val activity: Activity) {
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
                 .setUserAuthenticationRequired(true)
-                // Every use asks again; nothing stays open for a while after.
                 .setUserAuthenticationParameters(
                     0,
                     KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL,
@@ -120,7 +108,6 @@ class Passkey(private val activity: Activity) {
                 generator.init(spec(true))
                 return generator.generateKey()
             } catch (error: StrongBoxUnavailableException) {
-                // Falls back to the phone's trusted execution environment.
             }
         }
         generator.init(spec(false))
@@ -129,7 +116,6 @@ class Passkey(private val activity: Activity) {
 
     @TargetApi(30)
     private fun seal(alias: String, secret: String, title: String, reason: String, result: MethodChannel.Result) {
-        // A new passkey always gets a new key.
         discard(alias)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, forge(alias))
@@ -152,7 +138,6 @@ class Passkey(private val activity: Activity) {
         }
     }
 
-    /** Shows the system's own prompt, then runs [finish] with the key unlocked. */
     @TargetApi(30)
     private fun prompt(
         cipher: Cipher,
@@ -186,7 +171,6 @@ class Passkey(private val activity: Activity) {
                 override fun onAuthenticationError(code: Int, message: CharSequence?) {
                     if (signal === cancel) signal = null
                     when (code) {
-                        // Turned down, or another prompt took its place.
                         BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,
                         BiometricPrompt.BIOMETRIC_ERROR_CANCELED,
                         BiometricPrompt.BIOMETRIC_ERROR_TIMEOUT -> result.success(null)

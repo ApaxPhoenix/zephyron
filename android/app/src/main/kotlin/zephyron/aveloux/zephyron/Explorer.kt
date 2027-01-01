@@ -17,14 +17,6 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
-/**
- * Picks photos, videos and files with the system's own pickers, and takes
- * photos with the camera app, without storage permissions.
- *
- * Whatever is picked is copied into the outbox, so the app reads a plain
- * file that is wiped when the vault locks. Photos are scaled down and
- * turned upright on the way, except GIFs, which keep their animation.
- */
 class Explorer(private val activity: Activity) {
     private companion object {
         const val GALLERY = 4101
@@ -39,7 +31,6 @@ class Explorer(private val activity: Activity) {
     private var quality = 88
     private var shot: File? = null
 
-    // What a save dialog writes once the person picks where it goes.
     private var saving: ByteArray? = null
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -68,7 +59,6 @@ class Explorer(private val activity: Activity) {
                     clipData = ClipData.newRawUri("", link)
                     addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     if (call.argument<Boolean>("front") == true) {
-                        // Not part of the platform, but most camera apps honour one of these.
                         putExtra("android.intent.extras.CAMERA_FACING", 1)
                         putExtra("android.intent.extras.LENS_FACING_FRONT", 1)
                         putExtra("android.intent.extra.USE_FRONT_CAMERA", true)
@@ -79,7 +69,6 @@ class Explorer(private val activity: Activity) {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = call.argument<String>("type") ?: "*/*"
             } to FILE
-            // Saves bytes as a file wherever the person picks.
             "save" -> {
                 saving = call.argument<ByteArray>("bytes")
                 Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -103,7 +92,6 @@ class Explorer(private val activity: Activity) {
         }
     }
 
-    /** Returns whether the result was one of the explorer's. */
     fun finished(code: Int, status: Int, data: Intent?): Boolean {
         if (code !in GALLERY..SAVE) return false
         val result = pending ?: return true
@@ -145,8 +133,6 @@ class Explorer(private val activity: Activity) {
                 name = name.replace(Regex("[^\\w.\\- ]"), "_")
                 val mime = resolver.getType(link) ?: Vault.mime(name)
                 val folder = Vault.outbox(activity)
-                // A photo is decoded no larger than [limit] on its long side,
-                // turned upright.
                 val shrunk = if (!photo || mime == "image/gif") null else run {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     resolver.openInputStream(link)?.use { BitmapFactory.decodeStream(it, null, bounds) }

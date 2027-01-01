@@ -8,11 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 
-/**
- * Notifications with the platform's own manager. They say who wrote and how
- * many messages there are, never what they say, and on the lock screen they
- * hide even the name.
- */
 object Alerts {
     const val MESSAGES = "messages"
     const val STANDING = "standing"
