@@ -13,6 +13,8 @@ final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationCon
 {
   weak var host: UIViewController?
   var pending: FlutterResult?
+  // The folder a file being saved sits in until the picker closes.
+  var exporting: URL?
   var limit: CGFloat = 2560
   var quality: CGFloat = 0.88
 
@@ -72,6 +74,29 @@ final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationCon
           ? [kUTTypeAudio as String] : type == "image/gif" ? [kUTTypeGIF as String] : [kUTTypeItem as String]
         picker = UIDocumentPickerViewController(documentTypes: types, in: .import)
       }
+      picker.delegate = self
+      shown = picker
+    // Saves bytes as a file wherever the person picks in Files, from a
+    // folder of its own that is removed once the picker closes.
+    case "save":
+      guard let bytes = (arguments["bytes"] as? FlutterStandardTypedData)?.data else {
+        result(false)
+        return
+      }
+      let folder = Explorer.outbox().appendingPathComponent(
+        "export-\(UUID().uuidString)", isDirectory: true)
+      let target = folder.appendingPathComponent(
+        Explorer.clean(arguments["name"] as? String ?? "file"))
+      do {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try bytes.write(to: target, options: [.completeFileProtection])
+      } catch {
+        try? FileManager.default.removeItem(at: folder)
+        result(false)
+        return
+      }
+      exporting = folder
+      let picker = UIDocumentPickerViewController(forExporting: [target], asCopy: true)
       picker.delegate = self
       shown = picker
     default:
@@ -162,7 +187,17 @@ final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationCon
     finish(nil)
   }
 
+  /// Removes the folder a file was saved from, answering whether it was saved.
+  func exported(_ saved: Bool) -> Bool {
+    guard let folder = exporting else { return false }
+    exporting = nil
+    try? FileManager.default.removeItem(at: folder)
+    finish(saved)
+    return true
+  }
+
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt links: [URL]) {
+    if exported(!links.isEmpty) { return }
     guard let link = links.first else {
       finish(nil)
       return
@@ -171,6 +206,7 @@ final class Explorer: NSObject, UIImagePickerControllerDelegate, UINavigationCon
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    if exported(false) { return }
     finish(nil)
   }
 }

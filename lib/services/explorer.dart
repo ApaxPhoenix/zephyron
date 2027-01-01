@@ -61,6 +61,22 @@ class Explorer {
   static Future<Picked?> file({String type = '*/*'}) =>
       pick('file', {'type': type});
 
+  /// Saves [bytes] as a file called [name] wherever the person picks:
+  /// Android's save dialog or the iOS Files picker. Answers whether it was
+  /// saved, and false when the person closed the picker.
+  static Future<bool> save(
+    String name,
+    List<int> bytes, {
+    String mime = 'application/octet-stream',
+  }) async {
+    final saved = await link.invokeMethod<bool>('save', {
+      'name': name,
+      'mime': mime,
+      'bytes': Uint8List.fromList(bytes),
+    });
+    return saved ?? false;
+  }
+
   static Future<Picked?> pick(
     String method,
     Map<String, Object> arguments,

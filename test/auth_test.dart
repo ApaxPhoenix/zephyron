@@ -28,7 +28,8 @@ void main() {
     expect(find.text('Create your identity'), findsOneWidget);
     expect(find.text('Welcome back'), findsNothing);
     expect(find.text('Name this identity'), findsOneWidget);
-    expect(find.text('Your recovery phrase'), findsOneWidget);
+    // The recovery words are handed over during onboarding instead.
+    expect(find.text('Your recovery phrase'), findsNothing);
     expect(find.byType(Image), findsNothing);
 
     final create = find.widgetWithText(ElevatedButton, 'Create identity');

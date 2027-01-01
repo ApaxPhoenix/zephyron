@@ -3,7 +3,6 @@ import 'dart:developer' as developer;
 import 'package:bip39/bip39.dart' as bip39;
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:zephyron/auth/onion.dart';
 import 'package:zephyron/models/identity.dart';
 import 'package:zephyron/sql/database.dart';
@@ -30,7 +29,6 @@ class _Signup extends State<Signup> {
   bool busy = false;
   String? seed;
   String? warning;
-  Timer? timer;
   List<String> existing = [];
 
   @override
@@ -68,58 +66,6 @@ class _Signup extends State<Signup> {
       developer.log(
         'Failed to load existing identity roster for label uniqueness validation',
         name: '_Signup.hydrate',
-        level: 1000,
-        error: error,
-        stackTrace: StackTrace.current,
-      );
-    }
-  }
-
-  void copy(String text) {
-    try {
-      Clipboard.setData(ClipboardData(text: text));
-      developer.log(
-        'Copied mnemonic seed phrase to system clipboard',
-        name: '_Signup.copy',
-        level: 800,
-      );
-
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Recovery phrase copied. Your clipboard clears in 30 seconds.',
-            ),
-          ),
-        );
-
-      timer?.cancel();
-      timer = Timer(const Duration(seconds: 30), () async {
-        try {
-          final data = await Clipboard.getData(Clipboard.kTextPlain);
-          if (data?.text == text) {
-            await Clipboard.setData(const ClipboardData(text: ''));
-            developer.log(
-              'Cleared copied mnemonic seed phrase from system clipboard after timeout',
-              name: '_Signup.copy',
-              level: 500,
-            );
-          }
-        } catch (error) {
-          developer.log(
-            'Failed to auto-clear mnemonic seed phrase from clipboard during timer execution',
-            name: '_Signup.copy',
-            level: 1000,
-            error: error,
-            stackTrace: StackTrace.current,
-          );
-        }
-      });
-    } catch (error) {
-      developer.log(
-        'Failed to copy mnemonic seed phrase to system clipboard',
-        name: '_Signup.copy',
         level: 1000,
         error: error,
         stackTrace: StackTrace.current,
@@ -223,8 +169,18 @@ class _Signup extends State<Signup> {
         // The identity is saved. Going online can take a while, so it carries
         // on in the background instead of holding up the dashboard.
         unawaited(announce(user));
+        // Onboarding asks for notifications, offers a passkey and hands
+        // over the recovery words before the dashboard.
         if (mounted) {
-          navigator.pushReplacementNamed('/dashboard', arguments: user);
+          navigator.pushNamedAndRemoveUntil(
+            '/dashboard/onboarding',
+            (route) => false,
+            arguments: {
+              'name': designation,
+              'passphrase': passphrase.text,
+              'seed': mnemonic,
+            },
+          );
         }
         return;
       }
@@ -289,7 +245,6 @@ class _Signup extends State<Signup> {
   Widget build(BuildContext context) {
     try {
       final theme = Theme.of(context);
-      final words = (seed ?? '').split(' ').where((word) => word.isNotEmpty);
 
       return Scaffold(
         body: SafeArea(
@@ -352,83 +307,6 @@ class _Signup extends State<Signup> {
                                 setState(() => warning = null);
                               }
                             },
-                          ),
-                          const SizedBox(height: 24),
-                          heading(
-                            context,
-                            'Your recovery phrase',
-                            'Write these words down in order and keep them safe. '
-                                'They are the only way to restore your identity.',
-                          ),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: theme.dividerColor),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: seed == null
-                                ? const Text('Preparing your phrase...')
-                                : Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final entry in words.indexed)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: theme
-                                                .colorScheme
-                                                .surfaceContainerHighest
-                                                .withValues(alpha: 0.5),
-                                            borderRadius: BorderRadius.circular(
-                                              6,
-                                            ),
-                                          ),
-                                          child: Text.rich(
-                                            TextSpan(
-                                              children: [
-                                                TextSpan(
-                                                  text: '${entry.$1 + 1}  ',
-                                                  style: theme
-                                                      .textTheme
-                                                      .bodySmall
-                                                      ?.copyWith(
-                                                        color: theme
-                                                            .colorScheme
-                                                            .onSurfaceVariant,
-                                                      ),
-                                                ),
-                                                TextSpan(
-                                                  text: entry.$2,
-                                                  style: theme
-                                                      .textTheme
-                                                      .bodyMedium
-                                                      ?.copyWith(
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                      ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            width: double.infinity,
-                            child: OutlinedButton.icon(
-                              icon: const Icon(Icons.copy, size: 18),
-                              label: const Text('Copy phrase'),
-                              onPressed: seed != null
-                                  ? () => copy(seed!)
-                                  : null,
-                            ),
                           ),
                           const SizedBox(height: 24),
                           heading(
@@ -510,18 +388,18 @@ class _Signup extends State<Signup> {
                             controlAffinity: ListTileControlAffinity.leading,
                             title: Text.rich(
                               TextSpan(
-                                text: 'I\'ve saved my recovery phrase. ',
+                                text: 'I understand ',
                                 style: theme.textTheme.bodyMedium,
                                 children: const [
                                   TextSpan(
-                                    text: 'No server keeps a copy',
+                                    text: 'no server keeps a copy',
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
                                   TextSpan(
                                     text:
-                                        ', so if I lose both my phrase and my passphrase, '
+                                        '. If I lose both my passphrase and my recovery words, '
                                         'my identity and messages can\'t be recovered.',
                                   ),
                                 ],
@@ -586,7 +464,6 @@ class _Signup extends State<Signup> {
 
   @override
   void dispose() {
-    timer?.cancel();
     try {
       moniker.clear();
       moniker.dispose();
@@ -601,14 +478,14 @@ class _Signup extends State<Signup> {
       warning = null;
 
       developer.log(
-        'Disposed _Signup input controllers, state resources, and clipboard timers',
+        'Disposed _Signup input controllers and state resources',
         name: '_Signup.dispose',
         level: 500,
       );
       super.dispose();
     } catch (error) {
       developer.log(
-        'Failed to cleanly release input controllers or cancel timers during dispose',
+        'Failed to cleanly release input controllers during dispose',
         name: '_Signup.dispose',
         level: 1000,
         error: error,

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:zephyron/auth/onion.dart';
+import 'package:zephyron/enums.dart';
+import 'package:zephyron/services/passkey.dart';
 import 'package:zephyron/sql/session.dart';
 
 class Login extends StatefulWidget {
@@ -20,6 +22,13 @@ class _Login extends State<Login> {
   bool obscured = true;
   bool loading = false;
   String? warning;
+
+  /// What went wrong unlocking with a passkey, shown apart from the
+  /// passphrase field the person never touched.
+  String? trouble;
+
+  /// Whether the chosen identity can be unlocked with a passkey.
+  bool quick = false;
   List<String> identities = [];
   String? selection;
   Duration? quarantine;
@@ -41,6 +50,7 @@ class _Login extends State<Login> {
         });
       }
       await refresh();
+      await recall();
       developer.log(
         'Loaded enrolled identity roster for login selector',
         name: '_Login.hydrate',
@@ -92,6 +102,16 @@ class _Login extends State<Login> {
     }
   }
 
+  /// Checks whether the chosen identity has a passkey this phone can use.
+  Future<void> recall() async {
+    final name = selection;
+    final ready =
+        name != null &&
+        await Passkey.enrolled(name) &&
+        await Passkey.support() == Support.ready;
+    if (mounted && selection == name) setState(() => quick = ready);
+  }
+
   static String pause(Duration wait) {
     final seconds = wait.inSeconds + 1;
     if (seconds < 60) return '$seconds ${seconds == 1 ? 'second' : 'seconds'}';
@@ -110,6 +130,81 @@ class _Login extends State<Login> {
         return;
       }
 
+      await enter(passphrase.text);
+    } catch (error) {
+      developer.log(
+        'Failed to validate the unlock form',
+        name: '_Login.unlockDatabase',
+        level: 1000,
+        error: error,
+        stackTrace: StackTrace.current,
+      );
+    }
+  }
+
+  /// Unlocks with the passphrase the phone's passkey holds, once the person
+  /// proves it is them.
+  Future<void> recover() async {
+    final target = selection;
+    if (target == null) return;
+    setState(() {
+      loading = true;
+      warning = null;
+      trouble = null;
+    });
+
+    String? held;
+    try {
+      held = await Passkey.unlock(target);
+    } on Forgotten {
+      if (mounted) {
+        setState(() {
+          quick = false;
+          trouble =
+              'This phone no longer recognizes your passkey, as happens when a '
+              'new fingerprint or face is added. Unlock with your passphrase.';
+        });
+      }
+    } catch (error) {
+      developer.log(
+        'Failed to open the passphrase sealed to the passkey',
+        name: '_Login.recover',
+        level: 1000,
+        error: error,
+        stackTrace: StackTrace.current,
+      );
+      if (mounted) {
+        setState(
+          () => trouble =
+              'Your passkey didn\'t work. Unlock with your passphrase instead.',
+        );
+      }
+    }
+
+    if (!mounted) return;
+    if (held == null) {
+      setState(() => loading = false);
+      return;
+    }
+    await enter(held, sealed: true);
+  }
+
+  /// Opens the chosen identity with [pass]. A [sealed] one came from the
+  /// passkey, so what goes wrong is said apart from the passphrase field.
+  Future<void> enter(String pass, {bool sealed = false}) async {
+    void report(String text) {
+      if (sealed) {
+        trouble = text;
+      } else {
+        warning = text;
+      }
+    }
+
+    // The tries left before a passkey's attempt, to tell a wrong passphrase
+    // from any other failure.
+    int? before;
+
+    try {
       developer.log(
         'Starting database decryption workflow',
         name: '_Login.unlockDatabase',
@@ -121,9 +216,11 @@ class _Login extends State<Login> {
       setState(() {
         loading = true;
         warning = null;
+        trouble = null;
       });
 
-      final identity = await Session.open(target, passphrase.text);
+      if (sealed) before = await Session.left(target);
+      final identity = await Session.open(target, pass);
 
       developer.log(
         'Database decryption completed successfully',
@@ -154,8 +251,10 @@ class _Login extends State<Login> {
       final destroyed = selection;
       if (mounted) {
         setState(() {
-          warning =
-              'Too many wrong passphrases. This identity has been erased from this device.';
+          report(
+            'Too many wrong passphrases. This identity has been erased from this device.',
+          );
+          quick = false;
           if (destroyed != null) {
             identities.remove(destroyed);
           }
@@ -174,8 +273,10 @@ class _Login extends State<Login> {
 
       if (mounted) {
         setState(() {
-          warning =
-              'Those attempts looked like someone trying to break in. Every identity on this phone has been erased.';
+          report(
+            'Those attempts looked like someone trying to break in. Every identity on this phone has been erased.',
+          );
+          quick = false;
           identities = [];
           selection = null;
           quarantine = null;
@@ -192,9 +293,10 @@ class _Login extends State<Login> {
 
       if (mounted) {
         setState(
-          () => warning =
-              'Too many wrong passphrases. Try again in '
-              '${pause(error.remaining)}.',
+          () => report(
+            'Too many wrong passphrases. Try again in '
+            '${pause(error.remaining)}.',
+          ),
         );
       }
       await refresh();
@@ -210,14 +312,27 @@ class _Login extends State<Login> {
       final target = selection;
       final remaining = target != null ? await Session.left(target) : null;
 
+      // A passkey holding a passphrase that no longer works would only use
+      // up tries, so it goes.
+      final stale =
+          sealed &&
+          target != null &&
+          remaining != null &&
+          before != null &&
+          remaining < before;
+      if (stale) await Passkey.forget(target);
+
       if (mounted) {
-        setState(
-          () => warning = remaining != null
-              ? 'That passphrase didn\'t work. You have $remaining '
-                    '${remaining == 1 ? 'try' : 'tries'} left before this '
-                    'identity is erased from this device.'
-              : 'That passphrase didn\'t work.',
-        );
+        setState(() {
+          if (stale) quick = false;
+          report(
+            remaining != null
+                ? 'That passphrase didn\'t work. You have $remaining '
+                      '${remaining == 1 ? 'try' : 'tries'} left before this '
+                      'identity is erased from this device.'
+                : 'That passphrase didn\'t work.',
+          );
+        });
       }
       await refresh();
     } finally {
@@ -322,8 +437,11 @@ class _Login extends State<Login> {
                                           setState(() {
                                             selection = value;
                                             warning = null;
+                                            trouble = null;
+                                            quick = false;
                                           });
                                           unawaited(refresh());
+                                          unawaited(recall());
                                         },
                                 ),
                           const SizedBox(height: 24),
@@ -396,6 +514,26 @@ class _Login extends State<Login> {
                                   : const Text('Unlock'),
                             ),
                           ),
+                          if (quick) ...[
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: (loading || locked)
+                                    ? null
+                                    : () => unawaited(recover()),
+                                icon: const Icon(Icons.fingerprint, size: 20),
+                                label: const Text('Unlock with passkey'),
+                              ),
+                            ),
+                          ],
+                          if (trouble != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              trouble!,
+                              style: TextStyle(color: theme.colorScheme.error),
+                            ),
+                          ],
                           if (widget.register != null &&
                               identities.isNotEmpty) ...[
                             const SizedBox(height: 8),

@@ -151,6 +151,28 @@ class Sheets {
     return result ?? false;
   }
 
+  /// Asks for a passphrase, checked with [check] before the sheet closes,
+  /// and answers it, or null when the person backs out.
+  static Future<String?> passphrase(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required Future<bool> Function(String input) check,
+    String action = 'Continue',
+  }) {
+    return showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheet) => _Passphrase(
+        title: title,
+        message: message,
+        action: action,
+        check: check,
+      ),
+    );
+  }
+
   /// A titled list of choices, each in its own padded, rounded row.
   ///
   /// [split] draws a hairline after that many options.
@@ -349,4 +371,151 @@ class Choice<T> {
     this.hint,
     this.key,
   });
+}
+
+class _Passphrase extends StatefulWidget {
+  final String title;
+  final String message;
+  final String action;
+  final Future<bool> Function(String input) check;
+
+  const _Passphrase({
+    required this.title,
+    required this.message,
+    required this.action,
+    required this.check,
+  });
+
+  @override
+  State<_Passphrase> createState() => _PassphraseState();
+}
+
+class _PassphraseState extends State<_Passphrase> {
+  final TextEditingController field = TextEditingController();
+  bool hidden = true;
+  bool busy = false;
+  String? wrong;
+
+  Future<void> submit() async {
+    final input = field.text;
+    if (input.isEmpty) {
+      setState(() => wrong = 'Enter your passphrase');
+      return;
+    }
+    setState(() {
+      busy = true;
+      wrong = null;
+    });
+    final navigator = Navigator.of(context);
+    final right = await widget.check(input);
+    if (!mounted) return;
+    if (right) {
+      navigator.pop(input);
+      return;
+    }
+    setState(() {
+      busy = false;
+      wrong = 'That is not this identity\'s passphrase';
+    });
+  }
+
+  @override
+  void dispose() {
+    field.clear();
+    field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: Padding(
+        // Rides above the keyboard.
+        padding: EdgeInsets.fromLTRB(
+          24,
+          12,
+          24,
+          20 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Sheets.grabber(context),
+            const SizedBox(height: 4),
+            Text(
+              widget.title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: scheme.onSurface,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: field,
+              obscureText: hidden,
+              autofocus: true,
+              enabled: !busy,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => submit(),
+              onChanged: (_) {
+                if (wrong != null) setState(() => wrong = null);
+              },
+              decoration: InputDecoration(
+                hintText: 'Your passphrase',
+                errorText: wrong,
+                errorMaxLines: 3,
+                suffixIcon: IconButton(
+                  tooltip: hidden ? 'Show' : 'Hide',
+                  icon: Icon(hidden ? Icons.visibility : Icons.visibility_off),
+                  onPressed: () => setState(() => hidden = !hidden),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: busy ? null : () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: busy ? null : submit,
+                    child: busy
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(widget.action),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

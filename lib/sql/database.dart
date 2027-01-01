@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart' as cipher;
 import 'package:zephyron/models/identity.dart';
+import 'package:zephyron/services/passkey.dart';
 
 class Database {
   static cipher.Database? databaseInstance;
@@ -154,6 +155,7 @@ class Database {
       await discard(route);
       // Without its anchor the store is unreadable even if a copy survives.
       await keychain.delete(key: slot(name));
+      await Passkey.forget(name);
       developer.log(
         'Deleted local encrypted database for profile: $name',
         name: 'Database.wipe',

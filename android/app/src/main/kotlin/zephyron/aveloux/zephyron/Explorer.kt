@@ -31,12 +31,16 @@ class Explorer(private val activity: Activity) {
         const val CAMERA = 4102
         const val VIDEO = 4103
         const val FILE = 4104
+        const val SAVE = 4105
     }
 
     private var pending: MethodChannel.Result? = null
     private var limit = 2560
     private var quality = 88
     private var shot: File? = null
+
+    // What a save dialog writes once the person picks where it goes.
+    private var saving: ByteArray? = null
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         if (pending != null) {
@@ -75,6 +79,15 @@ class Explorer(private val activity: Activity) {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = call.argument<String>("type") ?: "*/*"
             } to FILE
+            // Saves bytes as a file wherever the person picks.
+            "save" -> {
+                saving = call.argument<ByteArray>("bytes")
+                Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = call.argument<String>("mime") ?: "application/octet-stream"
+                    putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: "file")
+                } to SAVE
+            }
             else -> {
                 result.notImplemented()
                 return
@@ -85,15 +98,34 @@ class Explorer(private val activity: Activity) {
             activity.startActivityForResult(intent, code)
         } catch (error: ActivityNotFoundException) {
             pending = null
+            saving = null
             result.error("missing", "Nothing on this phone can do that", null)
         }
     }
 
     /** Returns whether the result was one of the explorer's. */
     fun finished(code: Int, status: Int, data: Intent?): Boolean {
-        if (code !in GALLERY..FILE) return false
+        if (code !in GALLERY..SAVE) return false
         val result = pending ?: return true
         pending = null
+        if (code == SAVE) {
+            val bytes = saving
+            saving = null
+            val target = data?.data
+            if (status != Activity.RESULT_OK || target == null || bytes == null) {
+                result.success(false)
+                return true
+            }
+            Thread {
+                val saved = try {
+                    activity.contentResolver.openOutputStream(target, "wt")?.use { it.write(bytes) } != null
+                } catch (error: Exception) {
+                    false
+                }
+                activity.runOnUiThread { result.success(saved) }
+            }.start()
+            return true
+        }
         val link = if (code == CAMERA) shot?.let { Vault.link(activity, it) } else data?.data
         if (status != Activity.RESULT_OK || link == null) {
             shot?.delete()

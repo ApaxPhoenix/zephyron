@@ -11,6 +11,7 @@ import UserNotifications
   let speaker = AVAudioPlayerNode()
   var format: AVAudioFormat?
   var explorer: Explorer?
+  var passkey: Passkey?
   var playback: Playback?
   var links: FlutterMethodChannel?
   var thread: Thread?
@@ -132,6 +133,11 @@ import UserNotifications
     FlutterMethodChannel(name: "explorer", binaryMessenger: messenger)
       .setMethodCallHandler { call, result in explorer.handle(call, result: result) }
 
+    let passkey = Passkey()
+    self.passkey = passkey
+    FlutterMethodChannel(name: "passkey", binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in passkey.handle(call, result: result) }
+
     let channel = FlutterMethodChannel(name: "playback", binaryMessenger: messenger)
     if let textures = self.registrar(forPlugin: "Playback")?.textures() {
       let playback = Playback(textures: textures, channel: channel)
@@ -147,9 +153,12 @@ import UserNotifications
         let arguments = call.arguments as? [String: Any] ?? [:]
         let id = "zephyron-\(arguments["id"] as? Int ?? 0)"
         switch call.method {
+        // Answers once the person has chosen, so onboarding can wait for
+        // the system alert to close.
         case "permit":
-          center.requestAuthorization(options: [.alert, .badge, .sound]) { _, _ in }
-          result(nil)
+          center.requestAuthorization(options: [.alert, .badge, .sound]) { granted, _ in
+            DispatchQueue.main.async { result(granted) }
+          }
         case "show":
           let content = UNMutableNotificationContent()
           content.title = arguments["title"] as? String ?? "Zephyron"

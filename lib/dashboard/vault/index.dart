@@ -5,8 +5,10 @@ import 'package:zephyron/enums.dart';
 import 'package:zephyron/models/profile.dart';
 import 'package:zephyron/services/courier.dart';
 import 'package:zephyron/services/duress.dart';
+import 'package:zephyron/services/passkey.dart';
 import 'package:zephyron/services/warden.dart';
 import 'package:zephyron/services/web.dart';
+import 'package:zephyron/sql/database.dart';
 import 'package:zephyron/sql/session.dart';
 import 'package:zephyron/widgets/avatar.dart';
 import 'package:zephyron/widgets/beacon.dart';
@@ -21,19 +23,83 @@ class Vault extends StatefulWidget {
   State<Vault> createState() => _Vault();
 }
 
-class _Vault extends State<Vault> {
+class _Vault extends State<Vault> with WidgetsBindingObserver {
   late final String version = Tor.version;
   String? decoy;
+
+  /// Whether this identity has a passkey, and whether this phone can hold one.
+  bool sealed = false;
+  Support? support;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     refresh();
+    recall();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Someone sent off to turn on a screen lock sees the switch wake up as
+  /// soon as they are back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) recall();
   }
 
   Future<void> refresh() async {
     final armed = await Duress.decoy();
     if (mounted) setState(() => decoy = armed);
+  }
+
+  Future<void> recall() async {
+    final name = Session.profile;
+    final held = name != null && await Passkey.enrolled(name);
+    final answer = await Passkey.support();
+    if (mounted) {
+      setState(() {
+        sealed = held;
+        support = answer;
+      });
+    }
+  }
+
+  /// Turns the passkey on, after the passphrase it seals is checked, or off.
+  Future<void> passkey(bool on) async {
+    final name = Session.profile;
+    if (name == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String text) => messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+
+    if (!on) {
+      await Passkey.forget(name);
+      await recall();
+      say('Passkey removed. Unlock with your passphrase.');
+      return;
+    }
+
+    final passphrase = await Sheets.passphrase(
+      context,
+      title: 'Set Up Passkey',
+      message: decoy == name
+          ? 'Enter this identity\'s passphrase once to seal it to this phone\'s secure hardware. A passkey opens this identity without the duress passphrase, so anyone who can make you use your fingerprint or face gets in.'
+          : 'Enter this identity\'s passphrase once to seal it to this phone\'s secure hardware. Only your fingerprint, face or screen lock opens it again.',
+      check: (input) => Database.verify(name, input),
+    );
+    if (passphrase == null) return;
+    try {
+      if (await Passkey.enroll(name, passphrase)) say('Your passkey is ready.');
+    } catch (error) {
+      say('Couldn\'t set up a passkey. You can keep using your passphrase.');
+    }
+    await recall();
   }
 
   Future<void> duress() async {
@@ -603,6 +669,23 @@ class _Vault extends State<Vault> {
                     ),
                     onTap: duress,
                   ),
+                  if (support != null &&
+                      (support != Support.unsupported || sealed))
+                    SwitchListTile(
+                      secondary: const Icon(Icons.fingerprint),
+                      title: const Text('Unlock with Passkey'),
+                      subtitle: Text(
+                        sealed
+                            ? 'On. Your fingerprint, face or screen lock unlocks this identity'
+                            : support == Support.unset
+                            ? 'Turn on a screen lock in your phone\'s settings first'
+                            : 'Off. Use your fingerprint, face or screen lock instead of your passphrase',
+                      ),
+                      value: sealed,
+                      onChanged: sealed || support == Support.ready
+                          ? passkey
+                          : null,
+                    ),
                   ListTile(
                     leading: Icon(Icons.storage_outlined),
                     title: Text('Local Storage'),

@@ -8,6 +8,7 @@ import 'package:sqflite_sqlcipher/sqflite.dart' as cipher;
 import 'package:zephyron/services/keeper.dart';
 import 'package:zephyron/services/duress.dart';
 import 'package:zephyron/services/locker.dart';
+import 'package:zephyron/services/passkey.dart';
 import 'package:zephyron/services/warden.dart';
 import 'package:zephyron/sql/database.dart';
 import 'package:zephyron/sql/ledger.dart';
@@ -195,7 +196,9 @@ class Session {
         await Locker.sweep();
         await storage.deleteAll();
       } else {
-        final keep = {Database.slot(spare)};
+        // The identity that survives keeps its passkey, so it opens as if
+        // nothing happened.
+        final keep = {Database.slot(spare), Passkey.slot(spare)};
         for (final entry in (await storage.readAll()).keys) {
           if (!keep.contains(entry)) await storage.delete(key: entry);
         }

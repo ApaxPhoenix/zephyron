@@ -10,6 +10,7 @@ import 'package:zephyron/dashboard/communities/channel.dart';
 import 'package:zephyron/dashboard/communities/community.dart';
 import 'package:zephyron/dashboard/communities/create.dart';
 import 'package:zephyron/dashboard/communities/discover.dart';
+import 'package:zephyron/dashboard/onboarding/index.dart';
 import 'package:zephyron/dashboard/peers/node.dart';
 import 'package:zephyron/dashboard/vault/duress.dart';
 import 'package:zephyron/dashboard/vault/profile.dart';
@@ -22,6 +23,15 @@ final Map<String, WidgetBuilder> routes = {
   '/auth': (context) => const Auth(),
   '/panic': (context) => const Panic(),
   '/dashboard': (context) => const Dashboard(),
+  '/dashboard/onboarding': (context) {
+    final arguments =
+        ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;
+    return Onboarding(
+      name: arguments?['name'] as String?,
+      passphrase: arguments?['passphrase'] as String?,
+      seed: arguments?['seed'] as String?,
+    );
+  },
   '/dashboard/chats/message': (context) {
     final arguments =
         ModalRoute.of(context)?.settings.arguments as Map<String, dynamic>?;

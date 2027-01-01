@@ -62,7 +62,8 @@ class _Dashboard extends State<Dashboard> {
         ).pushNamedAndRemoveUntil('/auth', (route) => false);
       });
       arrivals = Courier.instance.arrivals.stream.listen(announce);
-      unawaited(Alerts.permit());
+      // Onboarding asks first on a new identity; this covers the rest.
+      if (!Alerts.asked) unawaited(Alerts.permit());
       unawaited(Alerts.stand(true));
       Launch.wanted.addListener(follow);
       follow();

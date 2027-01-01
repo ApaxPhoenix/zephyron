@@ -37,8 +37,28 @@ class Alerts {
     }
   }
 
-  /// Asks for permission to notify, where the platform requires it.
-  static Future<void> permit() => call('permit');
+  /// Whether this run of the app has already asked to notify, so the
+  /// question is put once and a "no" is not met with a second prompt.
+  static bool asked = false;
+
+  /// Asks for permission to notify, where the platform requires it, and
+  /// answers once the person has chosen whether notifications are allowed.
+  static Future<bool> permit() async {
+    asked = true;
+    try {
+      return await link.invokeMethod<bool>('permit') ?? false;
+    } on MissingPluginException {
+      return false;
+    } catch (error) {
+      developer.log(
+        'Notification permission request failed',
+        name: 'Alerts.permit',
+        level: 800,
+        error: error,
+      );
+      return false;
+    }
+  }
 
   static Future<void> show(int id, String title, String text) =>
       call('show', {'id': id, 'title': title, 'text': text});

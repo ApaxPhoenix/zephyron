@@ -1,5 +1,6 @@
 package com.aveloux.zephyron
 
+import android.app.NotificationManager
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -20,9 +21,18 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 class Main : FlutterActivity() {
+    private companion object {
+        const val NOTIFY = "android.permission.POST_NOTIFICATIONS"
+        const val PERMIT = 4201
+    }
+
     private var speaker: AudioTrack? = null
     private val writer = Executors.newSingleThreadExecutor()
     private val explorer by lazy { Explorer(this) }
+    private val passkey by lazy { Passkey(this) }
+
+    // Calls waiting on the notification permission dialog.
+    private val permitting = mutableListOf<MethodChannel.Result>()
     private var playback: Playback? = null
     private var links: MethodChannel? = null
 
@@ -46,6 +56,19 @@ class Main : FlutterActivity() {
         val link = intent.dataString?.takeIf { it.startsWith("zephyron:") } ?: return
         val channel = links
         if (channel != null) channel.invokeMethod("open", link) else pending = link
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PERMIT) return
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        val waiting = permitting.toList()
+        permitting.clear()
+        waiting.forEach { it.success(granted) }
     }
 
     @Deprecated("Flutter's activity still delivers results this way")
@@ -78,13 +101,17 @@ class Main : FlutterActivity() {
 
         MethodChannel(messenger, "alerts").setMethodCallHandler { call, result ->
             when (call.method) {
+                // Answers once the person has chosen, so onboarding can wait
+                // for the system dialog to close.
                 "permit" -> {
                     if (Build.VERSION.SDK_INT >= 33 &&
-                        checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED
+                        checkSelfPermission(NOTIFY) != PackageManager.PERMISSION_GRANTED
                     ) {
-                        requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 4201)
+                        permitting.add(result)
+                        if (permitting.size == 1) requestPermissions(arrayOf(NOTIFY), PERMIT)
+                    } else {
+                        result.success(getSystemService(NotificationManager::class.java).areNotificationsEnabled())
                     }
-                    result.success(null)
                 }
                 "show" -> {
                     Alerts.show(
@@ -118,6 +145,10 @@ class Main : FlutterActivity() {
 
         MethodChannel(messenger, "explorer").setMethodCallHandler { call, result ->
             explorer.handle(call, result)
+        }
+
+        MethodChannel(messenger, "passkey").setMethodCallHandler { call, result ->
+            passkey.handle(call, result)
         }
 
         val channel = MethodChannel(messenger, "playback")

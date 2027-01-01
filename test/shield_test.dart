@@ -31,6 +31,8 @@ void main() {
     tester,
   ) async {
     final enabled = ValueNotifier(true);
+    // Whatever the curtain shows in its middle, a spinner or an icon.
+    final curtain = find.byKey(const ValueKey('curtain'));
     await tester.pumpWidget(
       MaterialApp(
         home: Curtain(
@@ -39,19 +41,19 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.shield_outlined), findsNothing);
+    expect(curtain, findsNothing);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
-    expect(find.byIcon(Icons.shield_outlined), findsOneWidget);
+    expect(curtain, findsOneWidget);
 
     enabled.value = false;
     await tester.pump();
-    expect(find.byIcon(Icons.shield_outlined), findsNothing);
+    expect(curtain, findsNothing);
 
     enabled.value = true;
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
-    expect(find.byIcon(Icons.shield_outlined), findsNothing);
+    expect(curtain, findsNothing);
   });
 }

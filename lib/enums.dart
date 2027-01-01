@@ -265,3 +265,15 @@ enum Rating {
   final String code;
   final String label;
 }
+
+/// Whether this phone can hold a passkey that unlocks an identity.
+enum Support {
+  /// Its secure hardware and a screen lock are ready.
+  ready,
+
+  /// The hardware is there, but there is no screen lock to protect it.
+  unset,
+
+  /// The phone, or its system version, can't hold one.
+  unsupported,
+}

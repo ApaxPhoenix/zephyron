@@ -69,14 +69,19 @@ class _Curtain extends State<Curtain> with WidgetsBindingObserver {
         fit: StackFit.expand,
         children: [
           child!,
+          // Keyed so tests find the curtain whatever sits in its middle.
           if (on && away)
             ColoredBox(
+              key: const ValueKey('curtain'),
               color: scheme.surface,
               child: Center(
-                child: Icon(
-                  Icons.shield_outlined,
-                  size: 56,
-                  color: scheme.primary,
+                child: SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: scheme.primary,
+                  ),
                 ),
               ),
             ),
