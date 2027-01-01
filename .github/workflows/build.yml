@@ -50,6 +50,7 @@ jobs:
 
   quality:
     name: Format and analyze
+    needs: [ secrets ]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -85,7 +86,7 @@ jobs:
   # release waits for it like any other job.
   tests:
     name: Flutter tests
-    needs: [ secrets, quality ]
+    needs: [ quality ]
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -132,10 +133,11 @@ jobs:
 
   build:
     name: ${{ matrix.name }}
-    needs: [ secrets, quality ]
+    needs: [ tests ]
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
+      max-parallel: 7
       matrix:
         include:
           # `debian` and `rpm` are the architecture's names in those package
