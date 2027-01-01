@@ -30,7 +30,7 @@ dependencies:
   sqflite_sqlcipher: ^3.4.1
   sqlite3: ^3.3.3
   cloudflare: ^10.1.0
-  http: ^1.6.0
+  http: ^1.7.0
   flutter_solar_icons: ^2.5.0
 
 hooks:
