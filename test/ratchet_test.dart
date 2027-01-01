@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/services/ratchet.dart';
-import 'package:zephyron/sql/ledger.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/services/security/ratchet.dart';
+import 'package:zephyron/services/store/ledger.dart';
 import 'support.dart';
 
 void main() {
@@ -19,8 +19,8 @@ void main() {
     ]..sort((alpha, beta) => alpha.address.compareTo(beta.address));
     lead = pair.first;
     follower = pair.last;
-    await Ratchet.learn(follower.address, await Ratchet.bundle(follower));
-    await Ratchet.learn(lead.address, await Ratchet.bundle(lead));
+    await Ratchet.update(follower.address, await Ratchet.bundle(follower));
+    await Ratchet.update(lead.address, await Ratchet.bundle(lead));
   });
 
   Future<Map<String, dynamic>> send(Identity from, Identity to, String text) =>
@@ -33,7 +33,7 @@ void main() {
   ) async => utf8.decode(await Ratchet.open(at, from.address, box));
 
   test('only the lead can start a session', () async {
-    expect(Ratchet.lead(lead, follower.address), isTrue);
+    expect(Ratchet.guide(lead, follower.address), isTrue);
     expect(() => send(follower, lead, 'too early'), throwsA(isA<Unpaired>()));
   });
 
@@ -92,7 +92,7 @@ void main() {
   test('the lead can start over and the follower follows', () async {
     final first = await send(lead, follower, 'before');
     await read(follower, lead, first);
-    await Ratchet.forget(lead, follower.address);
+    await Ratchet.erase(lead, follower.address);
 
     final fresh = await send(lead, follower, 'after');
     expect(await read(follower, lead, fresh), 'after');
@@ -146,9 +146,9 @@ void main() {
     expect(Ratchet.bucket(5000), 8192);
     final padded = Ratchet.pad(utf8.encode('hello'));
     expect(padded, hasLength(256));
-    expect(utf8.decode(Ratchet.strip(padded)), 'hello');
+    expect(utf8.decode(Ratchet.trim(padded)), 'hello');
     final broken = Uint8List.fromList(padded)..[0] = 0xFF;
-    expect(() => Ratchet.strip(broken), throwsA(isA<Unreadable>()));
+    expect(() => Ratchet.trim(broken), throwsA(isA<Unreadable>()));
   });
 
   test('every chunk of a file is the same size on the wire', () async {

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/auth/panic.dart';
-import 'package:zephyron/theme.dart';
+import 'package:zephyron/app/auth/panic/page.dart';
+import 'package:zephyron/app/theme.dart';
 
 void main() {
   testWidgets('the panic countdown can be cancelled before it erases', (
@@ -11,17 +11,17 @@ void main() {
     await tester.pumpWidget(
       Builder(
         builder: (context) => MaterialApp(
-          theme: Palette.day(context),
+          theme: Palette.compose(Brightness.light),
           routes: {
             '/': (context) => Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
-                  onPressed: () => Navigator.pushNamed(context, '/panic'),
+                  onPressed: () => Navigator.pushNamed(context, '/auth/panic'),
                   child: const Text('open'),
                 ),
               ),
             ),
-            '/panic': (context) => const Panic(),
+            '/auth/panic': (context) => const Panic(),
             '/auth': (context) {
               erased = true;
               return const SizedBox();

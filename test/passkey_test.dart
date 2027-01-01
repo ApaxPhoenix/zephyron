@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/dashboard/vault/index.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/services/passkey.dart';
-import 'package:zephyron/sql/session.dart';
-import 'package:zephyron/theme.dart';
-import 'package:zephyron/widgets/sheet.dart';
+import 'package:zephyron/app/dashboard/settings/page.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/security/passkey.dart';
+import 'package:zephyron/services/store/session.dart';
+import 'package:zephyron/app/theme.dart';
+import 'package:zephyron/widgets/frame/sheet.dart';
 import 'support.dart';
 
 void main() {
@@ -45,7 +45,7 @@ void main() {
     await tester.pumpWidget(
       Builder(
         builder: (context) =>
-            MaterialApp(theme: Palette.day(context), home: page),
+            MaterialApp(theme: Palette.compose(Brightness.light), home: page),
       ),
     );
     await tester.pumpAndSettle();

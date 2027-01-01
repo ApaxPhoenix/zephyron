@@ -1,6 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/sql/database.dart';
+import 'package:zephyron/services/store/database.dart';
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
@@ -20,7 +20,7 @@ void main() {
   test('anchors are kept per identity and remember their migration', () async {
     expect(await Database.anchor('personal'), isNull);
 
-    final pending = await Database.forge('personal', bound: false);
+    final pending = await Database.create('personal', limit: false);
     final read = await Database.anchor('personal');
     expect(read!.value, pending);
     expect(read.bound, isFalse);
@@ -28,7 +28,7 @@ void main() {
     await Database.settle('personal', pending);
     expect((await Database.anchor('personal'))!.bound, isTrue);
 
-    final other = await Database.forge('work', bound: true);
+    final other = await Database.create('work', limit: true);
     expect(other, isNot(pending));
     expect((await Database.anchor('personal'))!.value, pending);
   });

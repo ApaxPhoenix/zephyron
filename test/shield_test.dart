@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/services/shield.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/services/security/shield.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +31,6 @@ void main() {
     tester,
   ) async {
     final enabled = ValueNotifier(true);
-    // Whatever the curtain shows in its middle, a spinner or an icon.
     final curtain = find.byKey(const ValueKey('curtain'));
     await tester.pumpWidget(
       MaterialApp(

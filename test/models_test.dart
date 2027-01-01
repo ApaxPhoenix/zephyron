@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/message.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/services/locker.dart';
-import 'package:zephyron/widgets/stamp.dart';
+import 'package:zephyron/models/chat/enums.dart';
+import 'package:zephyron/models/person/enums.dart';
+import 'package:zephyron/models/chat/message.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/services/security/locker.dart';
+import 'package:zephyron/widgets/chat/stamp.dart';
 
 void main() {
   group('Message', () {

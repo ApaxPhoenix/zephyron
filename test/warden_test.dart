@@ -1,13 +1,14 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/services/warden.dart';
+import 'package:zephyron/services/security/warden.dart';
+import 'package:zephyron/services/security/enums.dart';
 
 void main() {
   late DateTime now;
 
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
-    Warden.forget();
+    Warden.erase();
     now = DateTime(2026, 10, 21, 12);
     Warden.clock = () => now;
   });
@@ -28,7 +29,7 @@ void main() {
       expect(await Warden.record('personal', guess), Verdict.allow);
       wait(const Duration(seconds: 30));
     }
-    expect(await Warden.suspicion(), guesses.length);
+    expect(await Warden.check(), guesses.length);
     expect(
       await Warden.record('personal', 'Correct horse batteryy'),
       Verdict.lockout,
@@ -69,28 +70,26 @@ void main() {
     await Warden.record('personal', 'Summer2026!');
     wait(const Duration(seconds: 20));
     await Warden.record('work', 'Summer2026!');
-    // 1 for the first, then 1 + 3 spray + 1 switched identity.
-    expect(await Warden.suspicion(), 6);
+    expect(await Warden.check(), 6);
   });
 
   test('scripted attempts and a wound-back clock add suspicion', () async {
     await Warden.record('personal', 'first guess here');
     wait(const Duration(milliseconds: 500));
     await Warden.record('personal', 'first guess hero');
-    // 1, then 1 + 2 for arriving faster than a person can type.
-    expect(await Warden.suspicion(), 4);
+    expect(await Warden.check(), 4);
 
     now = now.subtract(const Duration(hours: 1));
     await Warden.record('personal', 'first guess herd');
-    expect(await Warden.suspicion(), greaterThanOrEqualTo(4 + 9));
+    expect(await Warden.check(), greaterThanOrEqualTo(4 + 9));
   });
 
   test('a restart between failures still counts against the device', () async {
     await Warden.record('personal', 'Correct horse battery');
     wait(const Duration(seconds: 30));
-    Warden.forget();
+    Warden.erase();
     await Warden.record('personal', 'Correct horse batery');
-    expect(await Warden.suspicion(), 3);
+    expect(await Warden.check(), 3);
   });
 
   test('unlocking one identity only forgives that identity', () async {
@@ -98,7 +97,7 @@ void main() {
     wait(const Duration(minutes: 1));
     await Warden.record('personal', 'my real one');
     await Warden.absolve('personal');
-    expect(await Warden.suspicion(), 1);
+    expect(await Warden.check(), 1);
   });
 
   test('nothing derived from a guess is written to disk', () async {

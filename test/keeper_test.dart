@@ -1,13 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/message.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/models/trustee.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/services/keeper.dart';
-import 'package:zephyron/sql/ledger.dart';
+import 'package:zephyron/models/chat/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/chat/message.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/models/person/trustee.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/security/keeper.dart';
+import 'package:zephyron/services/store/ledger.dart';
 import 'support.dart';
 
 void main() {
@@ -21,9 +22,9 @@ void main() {
     courier.preferences = Preferences();
     courier.kept = null;
     courier.roster[alice.address] = Trustee(address: alice.address);
-    await Keeper.wipe();
-    await keeper.prepare();
-    keeper.begin();
+    await Keeper.erase();
+    await keeper.load();
+    keeper.start();
   });
 
   Map<String, dynamic> frame(String id, {String kind = 'message'}) => {
@@ -60,8 +61,8 @@ void main() {
 
   test('a different holding key cannot open what was held', () async {
     await keeper.hold(bob.address, frame('secret'));
-    await Ledger.remove('holding');
-    await keeper.prepare();
+    await Ledger.drop('holding');
+    await keeper.load();
     expect(await keeper.release(bob.address), isEmpty);
   });
 
@@ -129,7 +130,7 @@ void main() {
       time: DateTime.now(),
       status: Status.sent,
     );
-    await courier.enqueue(mine);
+    await courier.queue(mine);
 
     final inbound = await Wire.open();
     inbound.send({'v': Courier.protocol, 'kind': 'kept', 'id': mine.id});

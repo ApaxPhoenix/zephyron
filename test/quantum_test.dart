@@ -1,12 +1,10 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/services/ratchet.dart';
-import 'package:zephyron/wrappers/capsule.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/services/security/ratchet.dart';
+import 'package:zephyron/services/native/capsule.dart';
 import 'support.dart';
 
-/// Runs against the bundled ML-KEM-768 from liboqs when ZEPHYRON_OQS points
-/// at a desktop build of it; otherwise the post-quantum cases are skipped.
 void main() {
   setUpAll(unlock);
 
@@ -48,8 +46,8 @@ void main() {
     test('a session is post-quantum when both sides can do it', () async {
       final bundle = await Ratchet.bundle(follower);
       expect((bundle['pq'] as String?)?.length, isNotNull);
-      await Ratchet.learn(follower.address, bundle);
-      await Ratchet.learn(lead.address, await Ratchet.bundle(lead));
+      await Ratchet.update(follower.address, bundle);
+      await Ratchet.update(lead.address, await Ratchet.bundle(lead));
 
       final first = await Ratchet.seal(
         lead,
@@ -78,7 +76,7 @@ void main() {
     test('without a post-quantum key the session stays classical', () async {
       final bundle = Map<String, dynamic>.from(await Ratchet.bundle(follower))
         ..remove('pq');
-      await Ratchet.learn(follower.address, bundle);
+      await Ratchet.update(follower.address, bundle);
       final first = await Ratchet.seal(
         lead,
         follower.address,

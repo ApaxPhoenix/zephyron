@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/auth/index.dart';
-import 'package:zephyron/theme.dart';
+import 'package:zephyron/app/auth/page.dart';
+import 'package:zephyron/app/auth/signup.dart';
+import 'package:zephyron/app/theme.dart';
+import 'support.dart';
 
 void main() {
+  pictures();
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
   Future<void> show(WidgetTester tester) async {
@@ -13,8 +16,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       Builder(
-        builder: (context) =>
-            MaterialApp(theme: Palette.day(context), home: const Auth()),
+        builder: (context) => MaterialApp(
+          theme: Palette.compose(Brightness.light),
+          home: const Auth(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -28,9 +33,12 @@ void main() {
     expect(find.text('Create your identity'), findsOneWidget);
     expect(find.text('Welcome back'), findsNothing);
     expect(find.text('Name this identity'), findsOneWidget);
-    // The recovery words are handed over during onboarding instead.
     expect(find.text('Your recovery phrase'), findsNothing);
-    expect(find.byType(Image), findsNothing);
+    expect(
+      find.image(const AssetImage('assets/images/identity.png')),
+      findsOneWidget,
+    );
+    expect(find.byType(Image), findsOneWidget);
 
     final create = find.widgetWithText(ElevatedButton, 'Create identity');
     await tester.scrollUntilVisible(
@@ -57,6 +65,25 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(1), 'longenoughpass');
     await tester.pumpAndSettle();
     expect(find.text('Add an uppercase letter'), findsOneWidget);
+  });
+
+  testWidgets('registration ticks off what a passphrase has', (tester) async {
+    await show(tester);
+    List<String> met() => tester
+        .widgetList<Rule>(find.byType(Rule))
+        .where((rule) => rule.known)
+        .map((rule) => rule.label)
+        .toList();
+    expect(find.byType(Rule), findsNWidgets(5));
+    expect(met(), isEmpty);
+
+    await tester.enterText(find.byType(TextFormField).at(1), 'short1');
+    await tester.pumpAndSettle();
+    expect(met(), ['Lowercase', 'Number']);
+
+    await tester.enterText(find.byType(TextFormField).at(1), 'Long enough 1!');
+    await tester.pumpAndSettle();
+    expect(met(), hasLength(5));
   });
 
   testWidgets('the unlock screen is one tap away', (tester) async {

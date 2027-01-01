@@ -1,19 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
 import 'package:ed25519_edwards/ed25519_edwards.dart' as ed25519;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/services/catalog.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/services/mesh.dart';
-import 'package:zephyron/services/ratchet.dart';
-import 'package:zephyron/sql/database.dart' as store;
-import 'package:zephyron/sql/ledger.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/services/transport/catalog.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/transport/mesh.dart';
+import 'package:zephyron/services/security/ratchet.dart';
+import 'package:zephyron/services/store/database.dart' as store;
+import 'package:zephyron/services/store/ledger.dart';
 
 final alice = Identity.parse('alice test seed phrase');
 final bob = Identity.parse('bob test seed phrase');
@@ -33,15 +34,15 @@ Future<void> unlock() async {
   Courier.jitter = () => Duration.zero;
   Mesh.difficulty = 4;
   Catalog.difficulty = 4;
-  Mesh.seasoning = Duration.zero;
+  Mesh.salt = Duration.zero;
   sqfliteFfiInit();
   PathProviderPlatform.instance = Paths();
-  await store.Database.databaseInstance?.close();
-  store.Database.databaseInstance = await databaseFactoryFfi.openDatabase(
+  await store.Database.vault?.close();
+  store.Database.vault = await databaseFactoryFfi.openDatabase(
     inMemoryDatabasePath,
     options: OpenDatabaseOptions(singleInstance: false),
   );
-  await Ledger.ensure();
+  await Ledger.check();
 }
 
 void become(Identity identity) {
@@ -115,7 +116,7 @@ class Wire {
     );
     final server = await listener.first;
     await listener.close();
-    Courier.instance.adopt(Channel(server, inbound: true), server);
+    Courier.instance.adopt(Channel(server, incoming: true), server);
     return Wire(client, server);
   }
 
@@ -152,20 +153,17 @@ Future<void> until(bool Function() condition) async {
 Uint8List pattern(int length) =>
     Uint8List.fromList(List.generate(length, (index) => index * 7 % 251));
 
-/// Agrees an end-to-end session between two identities in the test store,
-/// in whichever direction their roles require.
 Future<void> introduce(Identity from, Identity to) async {
   if (await Ratchet.paired(from, to.address)) return;
-  if (Ratchet.lead(from, to.address)) {
-    await Ratchet.learn(to.address, await Ratchet.bundle(to));
+  if (Ratchet.guide(from, to.address)) {
+    await Ratchet.update(to.address, await Ratchet.bundle(to));
     return;
   }
-  await Ratchet.learn(from.address, await Ratchet.bundle(from));
+  await Ratchet.update(from.address, await Ratchet.bundle(from));
   final opening = await Ratchet.seal(to, from.address, utf8.encode('{}'));
   await Ratchet.open(from, to.address, opening);
 }
 
-/// The encrypted frame body [from] would send to the courier's identity.
 Future<String> confide(Identity from, Object inner) async {
   final to = Courier.instance.self!;
   await introduce(from, to);
@@ -173,7 +171,6 @@ Future<String> confide(Identity from, Object inner) async {
   return jsonEncode(await Ratchet.seal(from, to.address, clear));
 }
 
-/// An attachment chunk sealed with the key from its manifest.
 Future<Map<String, dynamic>> piece(
   String id,
   Uint8List key,
@@ -186,3 +183,29 @@ Future<Map<String, dynamic>> piece(
   'seq': sequence,
   'data': base64.encode(await Ratchet.wrap(key, sequence, data)),
 };
+
+void pictures() => TestWidgetsFlutterBinding.ensureInitialized()
+    .defaultBinaryMessenger
+    .setMockMessageHandler('flutter/assets', (message) {
+      final name = utf8.decode(
+        message!.buffer.asUint8List(
+          message.offsetInBytes,
+          message.lengthInBytes,
+        ),
+      );
+      if (name.startsWith('assets/images/')) {
+        return SynchronousFuture(
+          ByteData.sublistView(
+            base64.decode(
+              'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+            ),
+          ),
+        );
+      }
+      final file = File(
+        '${Platform.environment['UNIT_TEST_ASSETS']}/${Uri.decodeFull(name)}',
+      );
+      return SynchronousFuture(
+        file.existsSync() ? ByteData.sublistView(file.readAsBytesSync()) : null,
+      );
+    });

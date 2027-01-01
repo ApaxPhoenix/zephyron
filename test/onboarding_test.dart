@@ -3,17 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/auth/login.dart';
-import 'package:zephyron/dashboard/onboarding/index.dart';
-import 'package:zephyron/services/alerts.dart';
-import 'package:zephyron/services/passkey.dart';
-import 'package:zephyron/theme.dart';
+import 'package:zephyron/app/auth/login.dart';
+import 'package:zephyron/app/auth/onboarding/page.dart';
+import 'package:zephyron/services/transport/alerts.dart';
+import 'package:zephyron/services/security/passkey.dart';
+import 'package:zephyron/app/theme.dart';
+import 'support.dart';
 
 const seed =
     'abandon ability able about above absent absorb abstract absurd abuse '
     'access accident';
 
 void main() {
+  pictures();
   TestWidgetsFlutterBinding.ensureInitialized();
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -50,7 +52,7 @@ void main() {
     await tester.pumpWidget(
       Builder(
         builder: (context) => MaterialApp(
-          theme: Palette.day(context),
+          theme: Palette.compose(Brightness.light),
           home: home,
           routes: {
             '/dashboard': (_) => const Scaffold(body: Text('Dashboard')),
@@ -106,7 +108,6 @@ void main() {
     expect(find.text('Set up passkey'), findsNothing);
     expect(find.text('Skip'), findsNothing);
 
-    // Leaving without the words asks first.
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Save your recovery words?'), findsOneWidget);
@@ -134,7 +135,6 @@ void main() {
     expect(text, contains('12. accident'));
     expect(find.text('Recovery words saved'), findsOneWidget);
 
-    // Saved, so nothing stands between the person and the dashboard.
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Dashboard'), findsOneWidget);

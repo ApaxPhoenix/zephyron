@@ -1,12 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/models/message.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/models/trustee.dart';
-import 'package:zephyron/sql/database.dart' as store;
-import 'package:zephyron/sql/ledger.dart';
+import 'package:zephyron/models/chat/enums.dart';
+import 'package:zephyron/models/person/enums.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/models/chat/message.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/models/person/trustee.dart';
+import 'package:zephyron/services/store/database.dart' as store;
+import 'package:zephyron/services/store/ledger.dart';
 import 'support.dart';
 
 void main() {
@@ -22,8 +23,8 @@ void main() {
   );
 
   test('locked store refuses access', () async {
-    await store.Database.databaseInstance?.close();
-    store.Database.databaseInstance = null;
+    await store.Database.vault?.close();
+    store.Database.vault = null;
     expect(() => Ledger.base, throwsStateError);
   });
 
@@ -86,7 +87,7 @@ void main() {
   });
 
   test('stores from the first messaging build are migrated', () async {
-    await store.Database.databaseInstance?.close();
+    await store.Database.vault?.close();
     final legacy = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(singleInstance: false),
@@ -121,9 +122,9 @@ void main() {
       'time': 5,
       'status': 2,
     });
-    store.Database.databaseInstance = legacy;
+    store.Database.vault = legacy;
 
-    await Ledger.ensure();
+    await Ledger.check();
     final people = {
       for (final item in await Ledger.trustees()) item.address: item,
     };
@@ -132,7 +133,7 @@ void main() {
     expect(people[carol.address]?.trust, Trust.stranger);
     expect((await Ledger.everything()).single.kind, Kind.text);
 
-    await Ledger.ensure();
+    await Ledger.check();
     expect(await Ledger.trustees(), hasLength(2));
   });
 
@@ -152,9 +153,9 @@ void main() {
     );
     await Ledger.write('ratchet:${bob.address}:$old', {'state': 1});
     await Ledger.write('preferences', {'serve': old});
-    await Ledger.remove('mended');
+    await Ledger.drop('mended');
 
-    await Ledger.mend();
+    await Ledger.restore();
     expect((await Ledger.trustees()).single.address, alice.address);
     expect((await Ledger.trustees()).single.label, 'Al');
     expect((await Ledger.everything()).single.peer, alice.address);
@@ -162,7 +163,7 @@ void main() {
     expect((await Ledger.read('preferences'))!['serve'], alice.address);
 
     await Ledger.keep(Trustee(address: old));
-    await Ledger.mend();
+    await Ledger.restore();
     expect(
       (await Ledger.trustees()).map((item) => item.address),
       contains(old),

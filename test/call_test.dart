@@ -2,15 +2,17 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/models/message.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/models/trustee.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/services/mesh.dart';
-import 'package:zephyron/services/ratchet.dart';
-import 'package:zephyron/services/stage.dart';
+import 'package:zephyron/models/chat/enums.dart';
+import 'package:zephyron/models/person/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/models/chat/message.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/models/person/trustee.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/transport/mesh.dart';
+import 'package:zephyron/services/security/ratchet.dart';
+import 'package:zephyron/services/media/stage.dart';
 import 'support.dart';
 
 void main() {
@@ -24,7 +26,7 @@ void main() {
   setUp(() async {
     reset();
     stage.reset();
-    Stage.patience = const Duration(seconds: 45);
+    Stage.timeout = const Duration(seconds: 45);
     courier.preferences = Preferences();
     courier.me = Profile(name: 'Bob Stone');
     courier.roster[alice.address] = Trustee(address: alice.address);
@@ -43,8 +45,6 @@ void main() {
     );
   }
 
-  /// What came back over [wire] for the call signal with [operation], whether it
-  /// already arrived or is still on its way.
   Future<Map> heard(Wire wire, String operation) {
     Map? match(Map<String, dynamic> frame) {
       if (frame['kind'] != 'call') return null;
@@ -63,7 +63,6 @@ void main() {
         .timeout(const Duration(seconds: 5));
   }
 
-  /// Alice rings this phone over [wire] and returns the call's id and key.
   Future<(String, Uint8List)> ring(Wire wire, {Identity? from}) async {
     final caller = from ?? alice;
     final id = Courier.token();
@@ -187,7 +186,7 @@ void main() {
         sealed(alice, Signal.call, body: jsonEncode({'op': 'hangup', 'r': id})),
       );
       await until(() => !stage.joined);
-      expect(stage.ended, 'ended');
+      expect(stage.closed, 'ended');
       await until(() => calls(alice).isNotEmpty);
       expect(calls(alice).single.preview, startsWith('Voice call'));
       await wire.close();
@@ -200,7 +199,7 @@ void main() {
     wire.send(sealed(alice, Signal.ping));
     await until(() => courier.channels[alice.address] != null);
 
-    expect(await stage.dial(alice.address), isTrue);
+    expect(await stage.connect(alice.address), isTrue);
     final rang = await heard(wire, 'ring');
     final inner =
         jsonDecode(
@@ -233,15 +232,15 @@ void main() {
   });
 
   test('a call nobody answers gives up', () async {
-    Stage.patience = const Duration(milliseconds: 300);
+    Stage.timeout = const Duration(milliseconds: 300);
     await introduce(bob, alice);
     final wire = await Wire.open();
     wire.send(sealed(alice, Signal.ping));
     await until(() => courier.channels[alice.address] != null);
 
-    await stage.dial(alice.address);
+    await stage.connect(alice.address);
     await until(() => !stage.joined);
-    expect(stage.ended, 'unanswered');
+    expect(stage.closed, 'unanswered');
     await until(() => calls(alice).isNotEmpty);
     expect(calls(alice).single.preview, 'No answer');
     await wire.close();

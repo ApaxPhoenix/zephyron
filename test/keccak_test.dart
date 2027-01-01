@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/services/keccak.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/services/security/keccak.dart';
 
 void main() {
   String hexadecimal(List<int> bytes) =>
@@ -23,7 +23,6 @@ void main() {
   });
 
   test('SHA3-256 handles input across block boundaries', () {
-    // 135, 136 and 137 bytes sit either side of the 136-byte rate.
     for (final length in [135, 136, 137, 272]) {
       expect(Keccak.digest(List.filled(length, 0x61)), hasLength(32));
     }
@@ -49,8 +48,8 @@ void main() {
     final old = Identity.legacy(public);
     expect(old, isNot(identity.address));
     expect(Identity.valid(old), isFalse);
-    expect(Identity.mend(old), identity.address);
-    expect(Identity.mend(identity.address), identity.address);
-    expect(Identity.mend('not an address'), 'not an address');
+    expect(Identity.restore(old), identity.address);
+    expect(Identity.restore(identity.address), identity.address);
+    expect(Identity.restore('not an address'), 'not an address');
   });
 }

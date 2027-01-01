@@ -2,15 +2,17 @@ import 'dart:typed_data';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/models/message.dart';
-import 'package:zephyron/models/trustee.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/services/locker.dart';
-import 'package:zephyron/services/ratchet.dart';
-import 'package:zephyron/services/still.dart';
-import 'package:zephyron/sql/ledger.dart';
+import 'package:zephyron/models/chat/enums.dart';
+import 'package:zephyron/models/person/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/models/chat/message.dart';
+import 'package:zephyron/models/person/trustee.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/security/locker.dart';
+import 'package:zephyron/services/security/ratchet.dart';
+import 'package:zephyron/services/media/still.dart';
+import 'package:zephyron/services/store/ledger.dart';
 import 'support.dart';
 
 void main() {
@@ -188,7 +190,7 @@ void main() {
       time: DateTime.now(),
       status: Status.delivered,
     );
-    await courier.enqueue(mine);
+    await courier.queue(mine);
     final wire = await Wire.open();
 
     wire.send(
@@ -277,11 +279,11 @@ void main() {
 
     final message = courier.threads[alice.address]!.single;
     expect(message.fuse, 1);
-    await courier.expire();
+    await courier.expiry();
     expect(courier.threads[alice.address], hasLength(1));
 
     await Future<void>.delayed(const Duration(milliseconds: 1100));
-    await courier.expire();
+    await courier.expiry();
     expect(courier.threads[alice.address], isEmpty);
     expect(await Ledger.exists(frame['id'] as String), isFalse);
     await wire.close();
@@ -321,7 +323,7 @@ void main() {
   });
 
   test('a timer longer than four weeks is capped', () {
-    expect(Courier.clamp(Fuse.ceiling * 10), Fuse.ceiling);
+    expect(Courier.clamp(Fuse.limit * 10), Fuse.limit);
     expect(Courier.clamp(-5), 0);
     expect(Courier.clamp('soon'), 0);
     expect(Fuse.of(4000), Fuse.hour);
@@ -405,7 +407,7 @@ void main() {
   test('a session can be agreed over the wire from either side', () async {
     for (var attempt = 0; attempt < 6; attempt++) {
       final peer = Identity.parse('handshake $attempt ${DateTime.now()}');
-      final leads = Ratchet.lead(peer, bob.address);
+      final leads = Ratchet.guide(peer, bob.address);
       final wire = await Wire.open();
       final ask = sealed(
         peer,
@@ -417,7 +419,7 @@ void main() {
           .firstWhere((frame) => frame['kind'] == 'session')
           .timeout(const Duration(seconds: 5));
       final exchange = jsonDecode(answer['body'] as String) as Map;
-      await Ratchet.learn(bob.address, exchange['bundle']);
+      await Ratchet.update(bob.address, exchange['bundle']);
       if (leads) {
         expect(exchange['init'], isNull);
       } else {
@@ -506,7 +508,7 @@ void main() {
     for (final (kind, thumb, kept) in [
       (Kind.video, picture, true),
       (Kind.file, picture, false),
-      (Kind.video, 'x' * (Still.ceiling * 2), false),
+      (Kind.video, 'x' * (Still.limit * 2), false),
     ]) {
       final wire = await Wire.open();
       final payload = pattern(500);

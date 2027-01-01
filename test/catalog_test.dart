@@ -4,16 +4,17 @@ import 'dart:typed_data';
 import 'package:ed25519_edwards/ed25519_edwards.dart' as ed25519;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/models/listing.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/models/trustee.dart';
-import 'package:zephyron/services/catalog.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/services/mesh.dart';
-import 'package:zephyron/services/ratchet.dart';
-import 'package:zephyron/sql/ledger.dart';
+import 'package:zephyron/models/community/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/models/community/listing.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/models/person/trustee.dart';
+import 'package:zephyron/services/transport/catalog.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/transport/mesh.dart';
+import 'package:zephyron/services/security/ratchet.dart';
+import 'package:zephyron/services/store/ledger.dart';
 import 'support.dart';
 
 void main() {
@@ -32,13 +33,12 @@ void main() {
     for (final id in catalog.listings.keys.toList()) {
       await Ledger.unlist(id);
     }
-    await Ledger.remove('catalog');
+    await Ledger.drop('catalog');
     await mesh.start();
     await catalog.start();
     await catalog.renewing;
   });
 
-  /// A listing written and signed by [author].
   Future<Map<String, dynamic>> as(
     Identity author,
     Shelf shelf,
@@ -63,7 +63,6 @@ void main() {
     }
   }
 
-  /// Signs [frame] again as [author] after a test changed it.
   Map<String, dynamic> resign(Identity author, Map<String, dynamic> frame) {
     become(author);
     frame['g'] = Courier.encode(
@@ -107,7 +106,7 @@ void main() {
     final stale = resign(alice, {
       ...frame,
       't': DateTime.now()
-          .subtract(Catalog.lifetime + const Duration(hours: 1))
+          .subtract(Catalog.duration + const Duration(hours: 1))
           .millisecondsSinceEpoch,
     });
     expect(Catalog.check(stale), isNull);
@@ -138,12 +137,12 @@ void main() {
         name: 'Alice M',
       );
       expect(await catalog.accept(Catalog.check(second)!), isTrue);
-      expect(catalog.browse(Shelf.person).single.name, 'Alice M');
+      expect(catalog.list(Shelf.person).single.name, 'Alice M');
       expect(await catalog.accept(Catalog.check(first)!), isFalse);
 
       final gone = await as(alice, Shelf.person, alice.address, gone: true);
       expect(await catalog.accept(Catalog.check(gone)!), isTrue);
-      expect(catalog.browse(Shelf.person), isEmpty);
+      expect(catalog.list(Shelf.person), isEmpty);
       expect(await catalog.accept(Catalog.check(second)!), isFalse);
     },
   );
@@ -221,8 +220,8 @@ void main() {
         }),
       ),
     );
-    await until(() => catalog.browse(Shelf.person).isNotEmpty);
-    expect(catalog.browse(Shelf.person).single.author, carol.address);
+    await until(() => catalog.list(Shelf.person).isNotEmpty);
+    expect(catalog.list(Shelf.person).single.author, carol.address);
     await trusted.close();
   });
 
@@ -230,7 +229,7 @@ void main() {
     final theirs = await as(carol, Shelf.person, carol.address, name: 'Carol');
     await catalog.accept(Catalog.check(theirs)!);
     courier.preferences.listed = true;
-    await catalog.refresh();
+    await catalog.update();
 
     Future<List<String>> offered() async {
       final wire = await Wire.open();
@@ -259,14 +258,14 @@ void main() {
 
   test('listing yourself publishes, and unlisting takes it down', () async {
     courier.preferences.listed = true;
-    await catalog.refresh();
+    await catalog.update();
     final mine =
         catalog.listings[Listing.key(Shelf.person, bob.address, bob.address)]!;
     expect(mine.name, 'Bob Stone');
     expect(mine.about, 'Night owl');
-    expect(catalog.browse(Shelf.person), isEmpty);
+    expect(catalog.list(Shelf.person), isEmpty);
 
-    await catalog.refresh();
+    await catalog.update();
     expect(
       catalog.listings[mine.id]!.time,
       mine.time,
@@ -274,18 +273,18 @@ void main() {
     );
 
     courier.me.biography = 'Early bird';
-    await catalog.refresh();
+    await catalog.update();
     expect(catalog.listings[mine.id]!.about, 'Early bird');
 
     courier.preferences.listed = false;
-    await catalog.refresh();
+    await catalog.update();
     expect(catalog.listings[mine.id]!.gone, isTrue);
   });
 
   test('a founder lists a community, and anyone can join from it', () async {
     final community = await mesh.create(name: 'Open Mic', about: 'Poetry');
     community.listed = true;
-    await catalog.refresh();
+    await catalog.update();
     final listing = catalog.listing(community)!;
     expect(listing.name, 'Open Mic');
     expect(listing.members, 1);
@@ -293,11 +292,11 @@ void main() {
 
     final group = await mesh.create(name: 'Family', group: true);
     group.listed = true;
-    await catalog.refresh();
+    await catalog.update();
     expect(catalog.listing(group), isNull);
 
     community.listed = false;
-    await catalog.refresh();
+    await catalog.update();
     expect(catalog.listing(community), isNull);
 
     final elsewhere = id();
@@ -316,7 +315,7 @@ void main() {
     expect(joined.founder, alice.address);
     expect(base64.encode(joined.key), invitation['key']);
     expect(joined.group, isFalse);
-    expect(mesh.ordered().map((item) => item.id), contains(elsewhere));
+    expect(mesh.sort().map((item) => item.id), contains(elsewhere));
     for (final item in [community, group, joined]) {
       await mesh.leave(item.id);
     }
@@ -326,8 +325,8 @@ void main() {
     final frame = await as(carol, Shelf.person, carol.address, name: 'Carol');
     final listing = Catalog.check(frame)!;
     await catalog.accept(listing);
-    await catalog.hide(listing);
-    expect(catalog.browse(Shelf.person), isEmpty);
+    await catalog.close(listing);
+    expect(catalog.list(Shelf.person), isEmpty);
     expect(catalog.offered(), isEmpty);
     await catalog.start();
     expect(catalog.hidden, contains(listing.id));
@@ -344,7 +343,7 @@ void main() {
     }
     final large = Uint8List.fromList(img.encodePng(noise));
     expect(large.length, greaterThan(Catalog.pictures));
-    final small = (await catalog.thumbnail(large))!;
+    final small = (await catalog.thumb(large))!;
     expect(small.length, lessThanOrEqualTo(Catalog.pictures));
     expect(img.decodeJpg(small), isNotNull);
   });

@@ -2,12 +2,11 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/services/mosaic.dart';
-import 'package:zephyron/widgets/barcode.dart';
+import 'package:zephyron/services/media/mosaic.dart';
+import 'package:zephyron/widgets/media/barcode.dart';
+import 'package:zephyron/services/media/enums.dart';
 
 void main() {
-  /// Reads the 15 format bits back out of the first copy, beside the
-  /// top-left finder.
   int format(Mosaic code) {
     var bits = 0;
     void take(int column, int row, int index) {
@@ -26,7 +25,6 @@ void main() {
     return bits;
   }
 
-  /// The format bits for [level] and [mask], as the standard defines them.
   int checksum(Correction level, int mask) {
     final data = level.bits << 3 | mask;
     var rest = data;
@@ -37,7 +35,6 @@ void main() {
   }
 
   test('format information matches the standard\'s table', () {
-    // ISO/IEC 18004 table C.1, for mask 0 at each level.
     const table = {
       Correction.low: 0x77C4,
       Correction.medium: 0x5412,
@@ -95,7 +92,6 @@ void main() {
   });
 
   test('codes stay exactly as checked against a reference encoder', () {
-    // Each matched another implementation module for module when written.
     for (final (text, level, version, mask, digest) in [
       (
         'zephyron://add/abcdefghijklmnopqrstuvwxyz234567abcdefghijklmnopqrstuvwx?name=Bob',

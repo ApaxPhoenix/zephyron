@@ -2,14 +2,15 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/community.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/services/broadcast.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/services/mesh.dart';
-import 'package:zephyron/services/ratchet.dart';
+import 'package:zephyron/models/community/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/community/community.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/services/transport/broadcast.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/transport/mesh.dart';
+import 'package:zephyron/services/security/ratchet.dart';
 import 'support.dart';
 
 void main() {
@@ -31,7 +32,6 @@ void main() {
     return (community, room);
   }
 
-  /// Makes [who] a member by accepting their join post.
   Future<void> admit(Identity who, Community community) async {
     become(who);
     final frame = await mesh.compose(
@@ -137,7 +137,6 @@ void main() {
     final audio = pattern(Broadcast.piece * 5 + 321);
     final id = Courier.token();
 
-    // Alice publishes; Bob only has her post.
     become(alice);
     final frame = await mesh.compose(
       community,
@@ -188,7 +187,7 @@ void main() {
           );
         });
 
-    await broadcast.download(community, post);
+    await broadcast.fetch(community, post);
     expect(await broadcast.held(id), isTrue);
     expect(await broadcast.audio(id), audio);
     await serving.cancel();

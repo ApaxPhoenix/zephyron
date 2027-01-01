@@ -4,13 +4,14 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ed25519_edwards/ed25519_edwards.dart' as ed25519;
 import 'dart:typed_data';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/models/trustee.dart';
-import 'package:zephyron/services/locker.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/wrappers/tor.dart';
+import 'package:zephyron/models/person/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/models/person/trustee.dart';
+import 'package:zephyron/services/security/locker.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/native/tor.dart';
 
 void main() {
   final alice = Identity.parse('alice test seed phrase');
@@ -180,7 +181,10 @@ void main() {
           } else if (stage == 1) {
             stage = 2;
             final length = data[4];
-            requested.complete(utf8.decode(data.sublist(5, 5 + length)));
+            final host = utf8.decode(data.sublist(5, 5 + length));
+            if (host == bob.address && !requested.isCompleted) {
+              requested.complete(host);
+            }
             client.add([0x05, 0x00, 0x00]);
             await client.flush();
             await Future<void>.delayed(const Duration(milliseconds: 20));

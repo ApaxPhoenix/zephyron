@@ -1,13 +1,15 @@
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/community.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/models/message.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/services/mesh.dart';
+import 'package:zephyron/models/chat/enums.dart';
+import 'package:zephyron/models/community/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/community/community.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/models/chat/message.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/transport/mesh.dart';
 import 'support.dart';
 
 void main() {
@@ -24,7 +26,6 @@ void main() {
 
   Future<Community> founded() => mesh.create(name: 'Night Shift', about: 'ops');
 
-  /// Builds a post as [author], then switches back to bob.
   Future<Map<String, dynamic>> as(
     Identity author,
     Community community, {
@@ -51,7 +52,7 @@ void main() {
       expect(community.key, hasLength(32));
       expect(mesh.members(community.id).single.address, bob.address);
       expect(mesh.rooms(community.id).single.name, 'general');
-      expect(mesh.ordered().first.id, community.id);
+      expect(mesh.sort().first.id, community.id);
     },
   );
 
@@ -358,8 +359,6 @@ void main() {
 
   group('keeping bots out', () {
     test('proof of work is checked bit for bit', () {
-      // Sixteen bits, so a nonce that happens to work elsewhere too is a
-      // one-in-65,536 accident rather than a flaky test.
       final work = Mesh.labor('room', alice.address, 16);
       expect(Mesh.proven('room', alice.address, work, 16), isTrue);
       expect(Mesh.proven('room', carol.address, work, 16), isFalse);
@@ -368,13 +367,11 @@ void main() {
         Mesh.proven('room', alice.address, work, Mesh.difficulty - 1),
         isFalse,
       );
-      expect(Mesh.zeros([0, 0x20]), 10);
+      expect(Mesh.blank([0, 0x20]), 10);
     });
 
     test('a join without real work does not make anyone a member', () async {
       final community = await founded();
-      // At test difficulty a made-up nonce sometimes works by luck, so pick
-      // one that does not.
       var guess = 0;
       while (Mesh.proven(
         community.id,
@@ -402,9 +399,9 @@ void main() {
     test(
       'new members cannot swing a vote until they have been here a while',
       () async {
-        final saved = Mesh.seasoning;
-        Mesh.seasoning = const Duration(hours: 1);
-        addTearDown(() => Mesh.seasoning = saved);
+        final saved = Mesh.salt;
+        Mesh.salt = const Duration(hours: 1);
+        addTearDown(() => Mesh.salt = saved);
         final community = await founded();
         final dana = Identity.parse(
           'dana season ${DateTime.now().microsecondsSinceEpoch}',
@@ -475,7 +472,7 @@ void main() {
     () async {
       final group = await mesh.create(name: 'Family', group: true);
       expect(mesh.groups().map((item) => item.id), contains(group.id));
-      expect(mesh.ordered().map((item) => item.id), isNot(contains(group.id)));
+      expect(mesh.sort().map((item) => item.id), isNot(contains(group.id)));
       final invitation = Mesh.valid(mesh.invitation(group), alice.address)!;
       expect(invitation['group'], isTrue);
       await mesh.leave(group.id);

@@ -1,12 +1,13 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/models/message.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/models/trustee.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/sql/ledger.dart';
+import 'package:zephyron/models/chat/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/models/chat/message.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/models/person/trustee.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/store/ledger.dart';
 import 'support.dart';
 
 void main() {
@@ -22,8 +23,8 @@ void main() {
     dana = Identity.parse(
       'dana relay ${DateTime.now().microsecondsSinceEpoch}',
     );
-    for (final parcel in await Ledger.parcels()) {
-      await Ledger.handed(parcel['id'] as String);
+    for (final parcel in await Ledger.frames()) {
+      await Ledger.release(parcel['id'] as String);
     }
   });
 
@@ -47,7 +48,7 @@ void main() {
     );
     wire.send(parcel(alice, carol, frame));
     await wire.reply('held', frame['id'] as String);
-    expect(await Ledger.parcels(recipient: carol.address), hasLength(1));
+    expect(await Ledger.frames(recipient: carol.address), hasLength(1));
     await wire.close();
   });
 
@@ -57,7 +58,7 @@ void main() {
     wire.send(parcel(dana, carol, frame));
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(wire.replies.where((item) => item['kind'] == 'held'), isEmpty);
-    expect(await Ledger.parcels(), isEmpty);
+    expect(await Ledger.frames(), isEmpty);
     await wire.close();
   });
 
@@ -66,7 +67,7 @@ void main() {
     final wire = await Wire.open();
     wire.send(parcel(alice, carol, sealed(alice, Signal.message, to: carol)));
     await Future<void>.delayed(const Duration(milliseconds: 300));
-    expect(await Ledger.parcels(), isEmpty);
+    expect(await Ledger.frames(), isEmpty);
     await wire.close();
   });
 
@@ -76,7 +77,7 @@ void main() {
     final frame = sealed(dana, Signal.message, to: carol, body: 'for carol');
     wire.send(parcel(dana, carol, frame));
     await wire.reply('held', frame['id'] as String);
-    expect(await Ledger.parcels(recipient: carol.address), hasLength(1));
+    expect(await Ledger.frames(recipient: carol.address), hasLength(1));
     await wire.close();
   });
 
@@ -95,10 +96,10 @@ void main() {
     final inner = (jsonDecode(handed['body'] as String) as Map)['frame'] as Map;
     expect(inner['id'], frame['id']);
     expect(inner['from'], alice.address);
-    var left = await Ledger.parcels(recipient: carol.address);
+    var left = await Ledger.frames(recipient: carol.address);
     for (var round = 0; round < 100 && left.isNotEmpty; round++) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      left = await Ledger.parcels(recipient: carol.address);
+      left = await Ledger.frames(recipient: carol.address);
     }
     expect(left, isEmpty);
     await carols.close();
@@ -138,7 +139,7 @@ void main() {
       time: DateTime.now(),
       status: Status.sent,
     );
-    await courier.enqueue(mine);
+    await courier.queue(mine);
     final relay = await Wire.open();
     relay.send(parcel(carol, bob, sealed(alice, Signal.receipt, id: mine.id)));
     await until(() => mine.status == Status.delivered);
@@ -153,7 +154,7 @@ void main() {
     await until(() => courier.channels[alice.address] != null);
     courier.track(alice.address).seen = DateTime.now();
 
-    await courier.enqueue(
+    await courier.queue(
       Message(
         id: Courier.token(),
         peer: dana.address,

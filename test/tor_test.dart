@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/wrappers/tor.dart';
+import 'package:zephyron/services/native/tor.dart';
 
 void main() {
   group('Circuit.parse', () {
@@ -46,33 +46,33 @@ void main() {
 
     test('accepts obfs4 and vanilla bridges', () {
       expect(
-        Sentinel.sanitize(
+        Sentinel.clean(
           'obfs4 192.0.2.10:443 $fingerprint cert=abc+def/ghi iat-mode=0',
         ),
         'obfs4 192.0.2.10:443 $fingerprint cert=abc+def/ghi iat-mode=0',
       );
       expect(
-        Sentinel.sanitize('198.51.100.7:9001 $fingerprint'),
+        Sentinel.clean('198.51.100.7:9001 $fingerprint'),
         '198.51.100.7:9001 $fingerprint',
       );
       expect(
-        Sentinel.sanitize('obfs4 [2001:db8::1]:443 $fingerprint cert=x'),
+        Sentinel.clean('obfs4 [2001:db8::1]:443 $fingerprint cert=x'),
         isNotNull,
       );
     });
 
     test('normalises pasted torrc lines and whitespace', () {
       expect(
-        Sentinel.sanitize('  Bridge   obfs4  192.0.2.10:443   $fingerprint  '),
+        Sentinel.clean('  Bridge   obfs4  192.0.2.10:443   $fingerprint  '),
         'obfs4 192.0.2.10:443 $fingerprint',
       );
     });
 
     test('rejects malformed lines', () {
-      expect(Sentinel.sanitize('snowflake 192.0.2.3:80 $fingerprint'), isNull);
-      expect(Sentinel.sanitize('obfs4 192.0.2.10 $fingerprint'), isNull);
-      expect(Sentinel.sanitize('obfs4 192.0.2.10:443 nothex'), isNull);
-      expect(Sentinel.sanitize(''), isNull);
+      expect(Sentinel.clean('snowflake 192.0.2.3:80 $fingerprint'), isNull);
+      expect(Sentinel.clean('obfs4 192.0.2.10 $fingerprint'), isNull);
+      expect(Sentinel.clean('obfs4 192.0.2.10:443 nothex'), isNull);
+      expect(Sentinel.clean(''), isNull);
     });
   });
 }

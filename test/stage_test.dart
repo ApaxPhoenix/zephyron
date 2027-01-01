@@ -2,13 +2,14 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/community.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/services/mesh.dart';
-import 'package:zephyron/services/stage.dart';
+import 'package:zephyron/models/community/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/community/community.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/services/transport/mesh.dart';
+import 'package:zephyron/services/media/stage.dart';
 import 'support.dart';
 
 void main() {
@@ -67,7 +68,7 @@ void main() {
       9000,
       32000,
     ]) {
-      final back = Stage.stretch(Stage.squeeze(sample));
+      final back = Stage.stretch(Stage.shrink(sample));
       expect(
         (back - sample).abs(),
         lessThanOrEqualTo(max(16, (sample.abs() * 0.04).round())),
@@ -126,7 +127,7 @@ void main() {
     final reply = await wire.incoming.stream
         .where((frame) => frame['kind'] == 'mesh')
         .map((frame) => jsonDecode(frame['body'] as String) as Map)
-        .firstWhere((body) => body['op'] == 'room')
+        .firstWhere((body) => body['op'] == 'room' && body['state'] != 'join')
         .timeout(const Duration(seconds: 5));
     expect(reply['state'], 'here');
     expect(stage.others, [alice.address]);

@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:zephyron/widgets/crop.dart';
+import 'package:zephyron/widgets/media/crop.dart';
 
 Uint8List photo(int width, int height) {
   final canvas = img.Image(width: width, height: height);
@@ -36,7 +36,7 @@ Uint8List noisy(int width, int height, int frames) {
 
 void main() {
   test('an avatar crop is a square of the requested width', () {
-    final result = Cropper.cut(
+    final result = Cropper.crop(
       photo(800, 600),
       const Rect.fromLTWH(100, 0, 600, 600),
       512,
@@ -48,7 +48,7 @@ void main() {
   });
 
   test('a banner crop keeps its three to one shape', () {
-    final result = Cropper.cut(
+    final result = Cropper.crop(
       photo(1200, 900),
       const Rect.fromLTWH(0, 200, 1200, 400),
       960,
@@ -60,7 +60,7 @@ void main() {
   });
 
   test('a crop that strays past the edge is kept inside the picture', () {
-    final result = Cropper.cut(
+    final result = Cropper.crop(
       photo(400, 400),
       const Rect.fromLTWH(-20, -20, 500, 500),
       256,

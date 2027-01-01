@@ -1,35 +1,40 @@
 import 'dart:convert';
-import 'package:zephyron/widgets/avatar.dart';
+import 'package:zephyron/widgets/person/avatar.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zephyron/dashboard/chats/index.dart';
-import 'package:zephyron/dashboard/chats/message.dart';
-import 'package:zephyron/dashboard/peers/node.dart';
-import 'package:zephyron/dashboard/relays/index.dart';
-import 'package:zephyron/dashboard/vault/index.dart';
-import 'package:zephyron/dashboard/vault/profile.dart';
-import 'package:zephyron/enums.dart';
-import 'package:zephyron/models/identity.dart';
-import 'package:zephyron/services/mesh.dart';
-import 'package:zephyron/models/community.dart';
-import 'package:zephyron/models/message.dart';
-import 'package:zephyron/models/profile.dart';
-import 'package:zephyron/models/trustee.dart';
-import 'package:zephyron/services/courier.dart';
-import 'package:zephyron/theme.dart';
-import 'package:zephyron/widgets/section.dart';
-import 'package:zephyron/dashboard/communities/community.dart';
-import 'package:zephyron/dashboard/communities/discover.dart';
-import 'package:zephyron/services/catalog.dart';
-import 'package:zephyron/services/ratchet.dart';
-import 'package:zephyron/sql/ledger.dart';
-import 'package:zephyron/dashboard/chats/call.dart';
-import 'package:zephyron/dashboard/communities/channel.dart';
-import 'package:zephyron/services/stage.dart';
+import 'package:zephyron/app/dashboard/chats/page.dart';
+import 'package:zephyron/app/dashboard/chats/peer/page.dart';
+import 'package:zephyron/app/dashboard/chats/peer/node/page.dart';
+import 'package:zephyron/app/dashboard/relays/page.dart';
+import 'package:zephyron/app/dashboard/settings/page.dart';
+import 'package:zephyron/app/dashboard/settings/profile/page.dart';
+import 'package:zephyron/models/chat/enums.dart';
+import 'package:zephyron/models/community/enums.dart';
+import 'package:zephyron/models/person/enums.dart';
+import 'package:zephyron/services/transport/enums.dart';
+import 'package:zephyron/models/person/identity.dart';
+import 'package:zephyron/services/transport/mesh.dart';
+import 'package:zephyron/models/community/community.dart';
+import 'package:zephyron/models/chat/message.dart';
+import 'package:zephyron/models/person/profile.dart';
+import 'package:zephyron/models/person/trustee.dart';
+import 'package:zephyron/services/transport/courier.dart';
+import 'package:zephyron/app/theme.dart';
+import 'package:zephyron/widgets/frame/section.dart';
+import 'package:zephyron/app/dashboard/communities/community/page.dart';
+import 'package:zephyron/app/dashboard/communities/discover/page.dart';
+import 'package:zephyron/services/transport/catalog.dart';
+import 'package:zephyron/services/security/ratchet.dart';
+import 'package:zephyron/services/store/ledger.dart';
+import 'package:zephyron/app/dashboard/chats/peer/call/page.dart';
+import 'package:zephyron/app/dashboard/communities/community/channel/page.dart';
+import 'package:zephyron/services/media/stage.dart';
 import 'support.dart';
+import 'package:flutter_solar_icons/linear/check_read.dart';
 
 void main() {
+  pictures();
   final courier = Courier.instance;
   final dana = Identity.parse('dana test seed phrase');
 
@@ -105,7 +110,7 @@ void main() {
     await tester.pumpWidget(
       Builder(
         builder: (context) =>
-            MaterialApp(theme: Palette.day(context), home: page),
+            MaterialApp(theme: Palette.compose(Brightness.light), home: page),
       ),
     );
     await tester.pumpAndSettle();
@@ -153,7 +158,7 @@ void main() {
     expect(find.text('Did the build land?'), findsOneWidget);
     expect(find.text('Yes, all green'), findsOneWidget);
     expect(find.text('online · 840 ms'), findsOneWidget);
-    expect(find.byIcon(Icons.done_all), findsOneWidget);
+    expect(find.byType(CheckReadLinearIcon), findsOneWidget);
     expect(find.text('Message request'), findsNothing);
   });
 
@@ -456,7 +461,7 @@ void main() {
       for (final id in catalog.listings.keys.toList()) {
         await Ledger.unlist(id);
       }
-      await Ledger.remove('catalog');
+      await Ledger.drop('catalog');
       await catalog.start();
     });
   });
