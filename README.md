@@ -281,7 +281,7 @@ flutter test
 ## Security
 
 Found a vulnerability? Please email
-[security@aveloux.com](mailto:security@aveloux.com) and read
+[security@aveloux.com](mailto:andromedeyz@hotmail.com) and read
 [SECURITY.md](SECURITY.md) before disclosing anything publicly.
 
 ## Contributing
