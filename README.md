@@ -262,6 +262,16 @@ Without `APP_CERT_HASH`, runtime threat detection is turned off for that build.
 `scripts/quantum.sh` rebuilds the bundled liboqs libraries from source if you want
 to check or update them.
 
+## Tor libraries
+
+Android embeds `libtor.so` from [Tor Android](https://github.com/guardianproject/tor-android),
+the Guardian Project's Tor library for Android, now moving to
+[the Tor Project's GitLab](https://gitlab.torproject.org/tpo/mobile/tor-android).
+On iOS, Zephyron uses [Tor.framework](https://github.com/iCepa/Tor.framework)
+409.11.2 from iCepa; the Tor binary is built by the Guardian Project.
+[IPtProxy](https://github.com/tladesignz/IPtProxy) 5.5.1 provides obfs4 support.
+Thanks to the maintainers of these projects.
+
 ### Tests
 
 ```bash
